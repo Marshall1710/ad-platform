@@ -77,7 +77,6 @@ async function prepareActiveCampaign(page: import('@playwright/test').Page) {
   await page.getByLabel('Ставка, USD').fill('1.500');
   await page.getByRole('button', { name: 'Обновить' }).click();
   await expect(page.getByRole('status')).toHaveText('Настройки сохранены.');
-  await page.waitForLoadState('networkidle');
   await page.getByLabel('Изображение').setInputFiles(banner);
   await expect(page.getByRole('img', { name: 'Предпросмотр баннера 300×250' })).toBeVisible();
   await page.getByLabel('Ссылка перехода').fill('https://example.com/landing');
@@ -105,6 +104,52 @@ test('advertiser creates, activates and edits a campaign on a narrow screen', as
   await page.reload();
   await expect(page.getByLabel('Ставка, USD')).toHaveValue('2.000');
   await expect(page).toHaveURL(campaignUrl);
+});
+
+test('saving either campaign form preserves and can later save the other draft', async ({ page }) => {
+  test.setTimeout(90_000);
+  await register(page, `drafts-${Date.now()}@example.com`);
+  await page.getByRole('button', { name: 'Создать кампанию' }).click();
+  await page.getByLabel('Название').fill('Кампания с двумя черновиками');
+  await page.getByRole('button', { name: 'Создать', exact: true }).click();
+  await expect(page).toHaveURL(/\/cabinet\/campaigns\//);
+  await page.reload();
+  const bid = page.getByLabel('Ставка, USD');
+  const creativeName = page.getByLabel('Название креатива');
+  const clickUrl = page.getByLabel('Ссылка перехода');
+  const update = page.getByRole('button', { name: 'Обновить' });
+  const saveCreative = page.getByRole('button', { name: 'Сохранить креатив' });
+  const settingsForm = page.locator('form').filter({ has: update });
+  const creativeForm = page.locator('form').filter({ has: saveCreative });
+  const draft = 'Есть несохранённые изменения';
+
+  await page.getByLabel('Изображение').setInputFiles(banner);
+  await creativeName.fill('  Первый баннер  ');
+  await clickUrl.fill('https://example.com/draft');
+  await bid.fill('1,250');
+  await update.click();
+  await expect(bid).toHaveValue('1.250');
+  await expect(page.getByRole('img', { name: 'Предпросмотр баннера 300×250' })).toBeVisible();
+  await expect(creativeName).toHaveValue('  Первый баннер  ');
+  await expect(clickUrl).toHaveValue('https://example.com/draft');
+  await expect(creativeForm.getByText(draft)).toBeVisible();
+  await expect(settingsForm.getByText(draft)).toHaveCount(0);
+
+  await bid.fill('2,000');
+  await saveCreative.click();
+  await expect(creativeName).toHaveValue('Первый баннер');
+  await expect(page.getByRole('img', { name: 'Текущий креатив' })).toBeVisible();
+  await expect(bid).toHaveValue('2,000');
+  await expect(settingsForm.getByText(draft)).toBeVisible();
+  await expect(creativeForm.getByText(draft)).toHaveCount(0);
+
+  await update.click();
+  await expect(bid).toHaveValue('2.000');
+  await page.reload();
+  await expect(bid).toHaveValue('2.000');
+  await expect(creativeName).toHaveValue('Первый баннер');
+  await expect(clickUrl).toHaveValue('https://example.com/draft');
+  await expect(page.getByRole('img', { name: 'Текущий креатив' })).toBeVisible();
 });
 
 test('administrator pauses a campaign and the owner resumes it before deletion', async ({ page }) => {

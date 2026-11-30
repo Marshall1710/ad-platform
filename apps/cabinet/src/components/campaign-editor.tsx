@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   COUNTRIES,
   COUNTRY_LABELS,
@@ -17,7 +17,17 @@ import {
 
 export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson; returnTo: string }) {
   const router = useRouter();
-  const revision = JSON.stringify(campaign);
+  const savedSettings = {
+    name: campaign.name,
+    category: campaign.traffic_category,
+    model: campaign.payment_model,
+    bid: campaign.bid_usd,
+    countries: campaign.countries,
+    devices: campaign.devices,
+  };
+  const settingsRevision = JSON.stringify(savedSettings);
+  const creativeRevision = JSON.stringify(campaign.creative);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(campaign.name ?? '');
   const [category, setCategory] = useState(campaign.traffic_category ?? '');
   const [model, setModel] = useState(campaign.payment_model ?? '');
@@ -35,18 +45,23 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
   const savedCreative = campaign.creative;
 
   useEffect(() => {
-    const next = JSON.parse(revision) as CampaignJson;
+    const next = JSON.parse(settingsRevision) as typeof savedSettings;
     setName(next.name ?? '');
-    setCategory(next.traffic_category ?? '');
-    setModel(next.payment_model ?? '');
-    setBid(next.bid_usd ?? '');
+    setCategory(next.category ?? '');
+    setModel(next.model ?? '');
+    setBid(next.bid ?? '');
     setCountries(next.countries);
     setDevices(next.devices);
-    setCreativeName(next.creative?.name ?? '');
-    setClickUrl(next.creative?.click_url ?? '');
+  }, [campaign.campaign_id, settingsRevision]);
+
+  useEffect(() => {
+    const next = JSON.parse(creativeRevision) as CampaignJson['creative'];
+    setCreativeName(next?.name ?? '');
+    setClickUrl(next?.click_url ?? '');
     setFile(null);
     setPreviewUrl('');
-  }, [revision]);
+    if (fileInput.current) fileInput.current.value = '';
+  }, [campaign.campaign_id, creativeRevision]);
 
   function toggle(list: string[], value: string, update: (next: string[]) => void) {
     update(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
@@ -101,7 +116,12 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
       setError('Нужно изображение JPEG или PNG 300×250.');
       return;
     }
-    await send(`/api/campaigns/${campaign.campaign_id}/creative`, creating ? 'POST' : 'PATCH', form, 'Креатив сохранён.');
+    const saved = await send(`/api/campaigns/${campaign.campaign_id}/creative`, creating ? 'POST' : 'PATCH', form, 'Креатив сохранён.');
+    if (saved) {
+      setFile(null);
+      setPreviewUrl('');
+      if (fileInput.current) fileInput.current.value = '';
+    }
   }
 
   async function useDemo() {
@@ -175,17 +195,19 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
           setNotice(success);
           router.refresh();
         }
-        return;
+        return true;
       }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(typeof payload.message === 'string' ? payload.message : 'Действие не выполнено.');
-        return;
+        return false;
       }
       setNotice(success);
       router.refresh();
+      return true;
     } catch {
       setError('Действие не выполнено.');
+      return false;
     } finally {
       setPending(false);
     }
@@ -283,7 +305,7 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
       </div>
       {!active && <>
         <label className="field" htmlFor="creative-image">Изображение
-          <input id="creative-image" key={revision} type="file" accept="image/jpeg,image/png" disabled={pending}
+          <input ref={fileInput} id="creative-image" type="file" accept="image/jpeg,image/png" disabled={pending}
             onChange={(event) => {
               const next = event.target.files?.[0] ?? null;
               setFile(next);

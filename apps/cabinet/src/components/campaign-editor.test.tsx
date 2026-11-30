@@ -112,6 +112,49 @@ test('a creative draft is marked only beside its own save action', () => {
   expect(screen.getByRole('button', { name: 'Обновить' }).closest('form')?.textContent).not.toContain('Есть несохранённые изменения');
 });
 
+test('saving settings preserves the pending creative file, preview and details after refresh', async () => {
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:creative-draft');
+  const refreshed = { ...ready, bid_usd: '1.250' };
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(refreshed));
+  const { rerender } = render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
+  const file = new File(['banner'], 'draft.png', { type: 'image/png' });
+  fireEvent.change(screen.getByLabelText('Изображение'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Название креатива'), { target: { value: 'Новый баннер' } });
+  fireEvent.change(screen.getByLabelText('Ссылка перехода'), { target: { value: 'https://example.com/new' } });
+  fireEvent.change(screen.getByLabelText('Ставка, USD'), { target: { value: '1,250' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));
+  await screen.findByText('Настройки сохранены.');
+  expect(request.mock.calls[0][1]?.method).toBe('PATCH');
+  rerender(<CampaignEditor campaign={refreshed} returnTo="/cabinet" />);
+
+  expect((screen.getByLabelText('Ставка, USD') as HTMLInputElement).value).toBe('1.250');
+  expect((screen.getByLabelText('Изображение') as HTMLInputElement).files?.[0]).toBe(file);
+  expect(screen.getByRole('img', { name: 'Предпросмотр баннера 300×250' }).getAttribute('src')).toBe('blob:creative-draft');
+  expect((screen.getByLabelText('Название креатива') as HTMLInputElement).value).toBe('Новый баннер');
+  expect((screen.getByLabelText('Ссылка перехода') as HTMLInputElement).value).toBe('https://example.com/new');
+  expect(screen.getByRole('button', { name: 'Сохранить креатив' }).closest('form')?.textContent).toContain('Есть несохранённые изменения');
+  expect(screen.getByRole('button', { name: 'Обновить' }).closest('form')?.textContent).not.toContain('Есть несохранённые изменения');
+});
+
+test('saving the creative preserves edited settings after refresh', async () => {
+  const refreshed = { ...ready, creative: { ...ready.creative, name: 'Сохранённый баннер' } };
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(refreshed));
+  const { rerender } = render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
+  fireEvent.change(screen.getByLabelText('Ставка, USD'), { target: { value: '2.000' } });
+  fireEvent.click(screen.getByText('Устройства'));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'mobile' }));
+  fireEvent.change(screen.getByLabelText('Название креатива'), { target: { value: 'Сохранённый баннер' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить креатив' }));
+  await screen.findByText('Креатив сохранён.');
+  expect(request.mock.calls[0][1]?.body).toBeInstanceOf(FormData);
+  rerender(<CampaignEditor campaign={refreshed} returnTo="/cabinet" />);
+
+  expect((screen.getByLabelText('Ставка, USD') as HTMLInputElement).value).toBe('2.000');
+  expect((screen.getByRole('checkbox', { name: 'mobile' }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole('button', { name: 'Обновить' }).closest('form')?.textContent).toContain('Есть несохранённые изменения');
+  expect(screen.getByRole('button', { name: 'Сохранить креатив' }).closest('form')?.textContent).not.toContain('Есть несохранённые изменения');
+});
+
 test('targeting opens collapsed and summarizes the current choice', () => {
   render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
   const groups = document.querySelectorAll('details');
