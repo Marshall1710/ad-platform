@@ -10,6 +10,7 @@ import {
 } from './rules';
 
 const saved: CampaignSettings = {
+  name: 'Кампания',
   trafficCategory: 'adult',
   paymentModel: 'CPC',
   bidMillis: 1000,
@@ -23,6 +24,8 @@ test('accepts both payment boundaries and the 0.001 step', () => {
   expect(parseBidUsd('10')).toBe(10_000);
   expect(parseBidUsd('1.5')).toBe(1500);
   expect(parseBidUsd('1.001')).toBe(1001);
+  expect(parseBidUsd('1,250')).toBe(1250);
+  expect(parseBidUsd('0,001')).toBe(1);
 });
 
 test('rejects a bid outside the range, with the wrong step, or of the wrong type', () => {
@@ -43,7 +46,7 @@ test('saves several countries and devices, including empty lists, and keeps the 
   for (const patch of [{ countries: ['ZZ'] }, { countries: ['US', 'US'] }, { devices: ['tablet'] }, { devices: 'desktop' }]) {
     expect(() => applySettings(saved, patch, 'created')).toThrow(CampaignError);
     expect(saved).toEqual({
-      trafficCategory: 'adult', paymentModel: 'CPC', bidMillis: 1000, countries: ['US'], devices: ['desktop'],
+      name: 'Кампания', trafficCategory: 'adult', paymentModel: 'CPC', bidMillis: 1000, countries: ['US'], devices: ['desktop'],
     });
   }
 });
@@ -66,6 +69,8 @@ test('active campaign can change the bid and targets, but not the model or categ
   expect(() => applySettings(saved, { payment_model: 'CPM' }, 'active')).toThrow(CampaignError);
   expect(() => applySettings(saved, { traffic_category: 'mainstream' }, 'active')).toThrow(CampaignError);
   expect(() => applySettings(saved, { bid_usd: null }, 'active')).toThrow(CampaignError);
+  expect(() => applySettings(saved, { name: 'Другое название' }, 'active')).toThrow(/название/);
+  expect(applySettings(saved, { name: 'Кампания' }, 'active').name).toBe('Кампания');
   expect(saved.bidMillis).toBe(1000);
 });
 

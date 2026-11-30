@@ -1,11 +1,12 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { CabinetFrame, ProfileFacts, profileTitle, BalanceBadge, BackLink } from '../../../../components/cabinet-frame';
 import { CampaignList } from '../../../../components/campaign-list';
 import { CreateCampaignButton } from '../../../../components/create-campaign-button';
-import { LogoutButton } from '../../../../components/logout-button';
+import { TopUpForm } from '../../../../components/top-up-form';
 import { pageActor } from '../../../../lib/campaigns/page-actor';
 import { CampaignError } from '../../../../lib/campaigns/rules';
 import { describeAdvertiser, listCampaigns } from '../../../../lib/campaigns/service';
+import { readProfile } from '../../../../lib/account';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,17 +17,21 @@ export default async function AdvertiserCampaignsPage({ params }: { params: Prom
   try {
     const owner = await describeAdvertiser(actor, ownerId);
     const campaigns = await listCampaigns(actor, owner.id);
-    return <main className="auth-card cabinet-page">
-      <p><Link href="/cabinet">Все пользователи</Link></p>
-      <LogoutButton />
-      <h1>Кампании рекламодателя</h1>
-      <dl>
-        <dt>Email</dt><dd>{owner.email}</dd>
-        <dt>Роль</dt><dd>{owner.role}</dd>
-      </dl>
-      <CreateCampaignButton ownerId={owner.id} />
-      <CampaignList campaigns={campaigns} />
-    </main>;
+    const admin = await readProfile(actor.id);
+    return <CabinetFrame role="admin" title={admin ? profileTitle(admin) : actor.email}>
+      <BackLink href="/cabinet">К списку пользователей</BackLink>
+      <div className="overview">
+        <div className="heading">
+          <p className="eyebrow">Рекламодатель #{owner.user_id ?? '—'}</p>
+          <h1>{profileTitle(owner)}</h1>
+        </div>
+        <BalanceBadge amount={owner.balance_usd ?? '0.00'} />
+      </div>
+      <TopUpForm userId={owner.id} />
+      <ProfileFacts profile={owner} />
+      <div className="panel-head"><CreateCampaignButton ownerId={owner.id} /></div>
+      <CampaignList campaigns={campaigns} title="Кампании рекламодателя" />
+    </CabinetFrame>;
   } catch (error) {
     if (error instanceof CampaignError && error.status === 404) notFound();
     throw error;

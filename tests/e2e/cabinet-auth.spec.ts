@@ -13,12 +13,17 @@ test('advertiser registers, stays signed in, logs out and logs in again', async 
   const email = `advertiser-${Date.now()}@example.com`;
   const password = 'password-123';
   await page.goto(`${base}/register`);
+  await page.getByLabel('Имя').fill('Анна');
+  await page.getByLabel('Фамилия').fill('Смирнова');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill(password);
   await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
   await expect(page).toHaveURL(`${base}/cabinet`);
+  await expect(page.getByRole('heading', { name: 'Кампании', exact: true })).toBeVisible();
+  await expect(page.getByText('$0.00')).toBeVisible();
+  await page.getByRole('link', { name: 'Мой профиль' }).click();
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByText('advertiser', { exact: true })).toBeVisible();
+  await expect(page.getByText('Рекламодатель', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText(email)).toBeVisible();
   await page.getByRole('button', { name: 'Выйти' }).click();
@@ -32,7 +37,7 @@ test('advertiser registers, stays signed in, logs out and logs in again', async 
   await page.getByLabel('Пароль').fill(password);
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page).toHaveURL(`${base}/cabinet`);
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Кампании', exact: true })).toBeVisible();
 });
 
 test('login uses the same error for unknown email and wrong password', async ({ page }) => {
@@ -50,25 +55,27 @@ test('advertiser can register when opening cabinet via localhost', async ({ page
   const localBase = localURL.origin;
   const email = `localhost-${Date.now()}@example.com`;
   await page.goto(`${localBase}/register`);
+  await page.getByLabel('Имя').fill('Анна');
+  await page.getByLabel('Фамилия').fill('Смирнова');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill('password-123');
   await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
   await expect(page).toHaveURL(`${localBase}/cabinet`);
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Кампании', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page).toHaveURL(`${localBase}/login`);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill('password-123');
   await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page).toHaveURL(`${localBase}/cabinet`);
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Кампании', exact: true })).toBeVisible();
 });
 
 test('registration rejects an unrelated Origin in production', async ({ request }) => {
   const email = `untrusted-${Date.now()}@example.com`;
   const response = await request.post(`${base}/api/auth/sign-up/email`, {
     headers: { origin: 'https://unrelated.example' },
-    data: { email, password: 'password-123' },
+    data: { email, password: 'password-123', firstName: 'Анна', lastName: 'Смирнова' },
   });
   expect(response.status()).toBe(403);
 });

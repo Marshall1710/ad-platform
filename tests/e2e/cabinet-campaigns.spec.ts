@@ -20,9 +20,11 @@ function createOperatorAdmin(email: string, password: string) {
     '--import', 'tsx',
     '--input-type=module',
     '-e',
-    'import { createAdmin } from "./apps/cabinet/src/lib/create-admin.ts"; await createAdmin(process.argv[1], process.argv[2]);',
+    'import { createAdmin } from "./apps/cabinet/src/lib/create-admin.ts"; await createAdmin(process.argv[1], process.argv[2], process.argv[3], process.argv[4]);',
     email,
     password,
+    'Ольга',
+    'Орлова',
   ], {
     env: {
       ...process.env,
@@ -47,6 +49,8 @@ async function submitCredentials(page: import('@playwright/test').Page, button: 
 
 async function register(page: import('@playwright/test').Page, email: string) {
   await page.goto(`${base}/register`);
+  await page.getByLabel('Имя').fill('Анна');
+  await page.getByLabel('Фамилия').fill('Смирнова');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Пароль').fill('password-123');
   await submitCredentials(page, 'Зарегистрироваться');
@@ -63,22 +67,22 @@ async function login(page: import('@playwright/test').Page, email: string) {
 
 async function prepareActiveCampaign(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Создать кампанию' }).click();
+  await page.getByLabel('Название').fill('Тестовая кампания');
+  await page.getByRole('button', { name: 'Создать', exact: true }).click();
   await expect(page).toHaveURL(/\/cabinet\/campaigns\//);
-  await expect(page.getByText('created', { exact: true })).toBeVisible();
+  await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
   const campaignUrl = page.url();
   await page.reload();
-  await expect(page.getByText('created', { exact: true })).toBeVisible();
-  await page.getByLabel('Категория трафика').selectOption('mainstream');
-  await page.getByLabel('Модель оплаты').selectOption('CPC');
+  await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
   await page.getByLabel('Ставка, USD').fill('1.500');
-  await page.getByRole('button', { name: 'Сохранить настройки' }).click();
+  await page.getByRole('button', { name: 'Обновить' }).click();
   await expect(page.getByRole('status')).toHaveText('Настройки сохранены.');
   await page.getByLabel('Изображение').setInputFiles(banner);
   await page.getByLabel('Ссылка перехода').fill('https://example.com/landing');
   await page.getByRole('button', { name: 'Добавить креатив' }).click();
   await expect(page.getByRole('img', { name: 'Текущий креатив' })).toBeVisible();
   await page.getByRole('button', { name: 'Включить' }).click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Активна', { exact: true })).toBeVisible();
   return campaignUrl;
 }
 
@@ -92,9 +96,9 @@ test('advertiser creates, activates and edits a campaign on a narrow screen', as
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   expect(overflow).toBe(false);
   await page.getByLabel('Ставка, USD').fill('2.000');
-  await page.getByRole('button', { name: 'Сохранить настройки' }).click();
+  await page.getByRole('button', { name: 'Обновить' }).click();
   await expect(page.getByRole('status')).toHaveText('Настройки сохранены.');
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Активна', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Категория трафика')).toBeDisabled();
   await page.reload();
   await expect(page.getByLabel('Ставка, USD')).toHaveValue('2.000');
@@ -113,23 +117,23 @@ test('administrator pauses a campaign and the owner resumes it before deletion',
   await expect(page.getByRole('heading', { name: 'Пользователи' })).toBeVisible();
   await page.getByRole('link', { name: new RegExp(email) }).click();
   await expect(page.getByText(email)).toBeVisible();
-  await page.getByRole('link', { name: /active/ }).click();
+  await page.getByRole('link', { name: 'Тестовая кампания' }).click();
   await expect(page).toHaveURL(campaignUrl);
   await page.getByRole('button', { name: 'Поставить на паузу' }).click();
-  await expect(page.getByText('paused', { exact: true })).toBeVisible();
+  await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Выйти' }).click();
   await login(page, email);
   await page.goto(campaignUrl);
-  await expect(page.getByText('paused', { exact: true })).toBeVisible();
+  await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Включить' }).click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Активна', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Выйти' }).click();
   await login(page, adminEmail);
   await page.goto(campaignUrl);
   await page.getByRole('button', { name: 'Поставить на паузу' }).click();
-  await expect(page.getByText('paused', { exact: true })).toBeVisible();
+  await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Удалить кампанию' }).click();
-  await expect(page.getByText('Кампаний пока нет.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Кампаний пока нет' })).toBeVisible();
   await page.goto(campaignUrl);
   await expect(page.getByRole('heading', { name: 'Кампания не найдена' })).toBeVisible();
 });
@@ -140,6 +144,8 @@ test('another advertiser cannot open a campaign by its address', async ({ page }
   const other = `outsider-${Date.now()}@example.com`;
   await register(page, owner);
   await page.getByRole('button', { name: 'Создать кампанию' }).click();
+  await page.getByLabel('Название').fill('Скрытая кампания');
+  await page.getByRole('button', { name: 'Создать', exact: true }).click();
   await expect(page).toHaveURL(/\/cabinet\/campaigns\//);
   const campaignUrl = page.url();
   await page.getByRole('button', { name: 'Выйти' }).click();

@@ -83,7 +83,7 @@ async function signUp(email: string) {
   const response = await authRoute.POST(new Request(`${origin}/api/auth/sign-up/email`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin },
-    body: JSON.stringify({ email, password: 'password-123' }),
+    body: JSON.stringify({ email, password: 'password-123', firstName: 'Анна', lastName: 'Смирнова' }),
   }));
   expect(response.status).toBe(200);
   const user = await pool.query('SELECT id FROM "user" WHERE email = $1', [email]);
@@ -116,8 +116,13 @@ function context(id: string) {
   return { params: Promise.resolve({ id }) };
 }
 
-async function createEmpty(cookie: string, body?: unknown) {
-  const response = await campaignsRoute.POST(jsonRequest('POST', '/api/campaigns', cookie, body ?? {}));
+async function createEmpty(cookie: string, extra: Record<string, unknown> = {}) {
+  const response = await campaignsRoute.POST(jsonRequest('POST', '/api/campaigns', cookie, {
+    name: 'Тестовая кампания',
+    traffic_category: 'mainstream',
+    payment_model: 'CPC',
+    ...extra,
+  }));
   const payload = await response.json();
   return { response, payload };
 }
@@ -186,17 +191,32 @@ test('database that already has auth receives the campaign schema', async () => 
   }
 });
 
-test('advertiser creates an empty campaign and keeps valid settings after a rejected change', async () => {
+test('advertiser creates a campaign with required fields and keeps valid settings after a rejected change', async () => {
   const owner = await signUp('owner-settings@example.com');
+  const missing = await campaignsRoute.POST(jsonRequest('POST', '/api/campaigns', owner.cookie, { name: '   ' }));
+  expect(missing.status).toBe(400);
   const created = await createEmpty(owner.cookie);
   expect(created.response.status).toBe(201);
   expect(created.payload.status).toBe('created');
+  expect(created.payload.name).toBe('Тестовая кампания');
+  expect(created.payload.public_id).toEqual(expect.any(Number));
   expect(created.payload.owner_id).toBe(owner.id);
   expect(created.payload.width).toBe(300);
   expect(created.payload.height).toBe(250);
   const id = created.payload.campaign_id as string;
+  const byNumber = await campaignRoute.GET(
+    jsonRequest('GET', `/api/campaigns/${created.payload.public_id}`, owner.cookie),
+    context(String(created.payload.public_id)),
+  );
+  expect(byNumber.status).toBe(200);
+  expect(await byNumber.json()).toMatchObject({ campaign_id: id, public_id: created.payload.public_id });
   const listed = await campaignsRoute.GET(jsonRequest('GET', '/api/campaigns', owner.cookie));
   expect(await listed.json()).toEqual({ campaigns: [expect.objectContaining({ campaign_id: id, status: 'created' })] });
+
+  const comma = await patchCampaign(owner.cookie, id, { bid_usd: '1,250' });
+  expect(comma.status).toBe(200);
+  expect(await comma.json()).toMatchObject({ bid_usd: '1.250' });
+  expect((await savedBid(id)).bid_millis).toBe(1250);
 
   for (const [model, bid, millis] of [['CPC', '0.001', 1], ['CPM', '10.000', 10000]] as const) {
     const saved = await patchCampaign(owner.cookie, id, {
@@ -283,6 +303,8 @@ test('campaign moves through created, active, paused and deletion while keeping 
   expect(repeat.status).toBe(409);
   const modelChange = await patchCampaign(owner.cookie, id, { payment_model: 'CPC' });
   expect(modelChange.status).toBe(409);
+  const nameChange = await patchCampaign(owner.cookie, id, { name: 'Другое название' });
+  expect(nameChange.status).toBe(409);
   const creativeChange = await creativeRoute.PATCH(creativeRequest('PATCH', id, owner.cookie, [
     { name: 'click_url', value: 'https://example.com/new' },
   ]), context(id));
@@ -312,15 +334,15 @@ test('campaign moves through created, active, paused and deletion while keeping 
 test('administrator manages the selected advertiser and the owner can resume the campaign', async () => {
   const first = await signUp('listed-one@example.com');
   const second = await signUp('listed-two@example.com');
-  await createAdmin('cabinet-admin@example.com', 'password-123');
+  await createAdmin('cabinet-admin@example.com', 'password-123', 'Ольга', 'Орлова');
   const adminCookie = await signIn('cabinet-admin@example.com');
   const users = await usersRoute.GET(jsonRequest('GET', '/api/admin/users', adminCookie));
   expect(users.status).toBe(200);
   const userList = (await users.json()).users as Array<{ id: string; email: string; role: string }>;
   expect(userList).toEqual(expect.arrayContaining([
-    { id: first.id, email: first.email, role: 'advertiser' },
-    { id: second.id, email: second.email, role: 'advertiser' },
-    expect.objectContaining({ email: 'cabinet-admin@example.com', role: 'admin' }),
+    expect.objectContaining({ id: first.id, email: first.email, role: 'advertiser', first_name: 'Анна', last_name: 'Смирнова' }),
+    expect.objectContaining({ id: second.id, email: second.email, role: 'advertiser' }),
+    expect.objectContaining({ email: 'cabinet-admin@example.com', role: 'admin', first_name: 'Ольга', last_name: 'Орлова' }),
   ]));
   expect(userList.find((user) => user.email === second.email)).not.toHaveProperty('password');
   const empty = await campaignsRoute.GET(jsonRequest('GET', `/api/campaigns?owner_id=${second.id}`, adminCookie));
@@ -373,7 +395,9 @@ test('server rejects another advertiser, a missing session and an untrusted orig
   expect(untrusted.status).toBe(403);
   const after = await pool.query('SELECT count(*)::int AS count FROM campaign');
   expect(after.rows[0].count).toBe(before.rows[0].count);
-  const local = await campaignsRoute.POST(jsonRequest('POST', '/api/campaigns', owner.cookie, {}, 'http://localhost:3000'));
+  const local = await campaignsRoute.POST(jsonRequest('POST', '/api/campaigns', owner.cookie, {
+    name: 'Локальная', traffic_category: 'mainstream', payment_model: 'CPC',
+  }, 'http://localhost:3000'));
   expect(local.status).toBe(201);
 });
 

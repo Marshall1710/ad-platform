@@ -10,6 +10,7 @@ import {
   type TrafficCategory,
   formatBidUsd,
   isCampaignId,
+  isPublicId,
 } from './rules';
 
 type Queryable = {
@@ -24,6 +25,7 @@ export type CreativeRecord = {
 
 export type CampaignRecord = CampaignSettings & {
   campaignId: string;
+  publicId: number | null;
   ownerId: string;
   status: CampaignStatus;
   deletedAt: Date | null;
@@ -31,7 +33,7 @@ export type CampaignRecord = CampaignSettings & {
 };
 
 const campaignSelect = `
-  select c.campaign_id, c.owner_id, c.status, c.traffic_category, c.payment_model, c.bid_millis,
+  select c.campaign_id, c.public_id, c.name, c.owner_id, c.status, c.traffic_category, c.payment_model, c.bid_millis,
          c.countries, c.devices, c.deleted_at,
          (cr.campaign_id is not null) as has_creative,
          cr.name as creative_name, cr.click_url, cr.content_type
@@ -54,21 +56,27 @@ export async function withTransaction<T>(action: (client: PoolClient) => Promise
   }
 }
 
-export async function insertCampaign(ownerId: string) {
+export async function insertCampaign(ownerId: string, input: { name: string; trafficCategory: TrafficCategory; paymentModel: PaymentModel }) {
   const campaignId = crypto.randomUUID();
-  await pool.query(`insert into campaign (campaign_id, owner_id, status) values ($1, $2, 'created')`, [campaignId, ownerId]);
+  await pool.query(
+    `insert into campaign (campaign_id, owner_id, status, name, traffic_category, payment_model)
+     values ($1, $2, 'created', $3, $4, $5)`,
+    [campaignId, ownerId, input.name, input.trafficCategory, input.paymentModel],
+  );
   return findCampaign(pool, campaignId);
 }
 
 export async function findCampaign(db: Queryable, campaignId: string) {
-  if (!isCampaignId(campaignId)) return null;
-  const result = await db.query(`${campaignSelect} where c.campaign_id = $1`, [campaignId]);
+  const filter = addressFilter(campaignId);
+  if (!filter) return null;
+  const result = await db.query(`${campaignSelect} where ${filter.clause}`, filter.values);
   return result.rows[0] ? mapRow(result.rows[0]) : null;
 }
 
 export async function lockCampaign(client: PoolClient, campaignId: string) {
-  if (!isCampaignId(campaignId)) return null;
-  const result = await client.query(`${campaignSelect} where c.campaign_id = $1 for update of c`, [campaignId]);
+  const filter = addressFilter(campaignId);
+  if (!filter) return null;
+  const result = await client.query(`${campaignSelect} where ${filter.clause} for update of c`, filter.values as never[]);
   return result.rows[0] ? mapRow(result.rows[0]) : null;
 }
 
@@ -83,9 +91,9 @@ export async function listCampaignRecords(ownerId: string) {
 export async function saveSettings(client: PoolClient, campaignId: string, settings: CampaignSettings) {
   await client.query(
     `update campaign
-     set traffic_category = $2, payment_model = $3, bid_millis = $4, countries = $5, devices = $6, updated_at = now()
+     set name = $2, traffic_category = $3, payment_model = $4, bid_millis = $5, countries = $6, devices = $7, updated_at = now()
      where campaign_id = $1`,
-    [campaignId, settings.trafficCategory, settings.paymentModel, settings.bidMillis, settings.countries, settings.devices],
+    [campaignId, settings.name, settings.trafficCategory, settings.paymentModel, settings.bidMillis, settings.countries, settings.devices],
   );
 }
 
@@ -133,13 +141,31 @@ export async function findUserRole(userId: string) {
 }
 
 export async function listUserRows() {
-  const result = await pool.query(`select id, email, role from "user" order by email asc, id asc`);
-  return result.rows as { id: string; email: string; role: string }[];
+  const result = await pool.query(
+    `select id, user_id, first_name, last_name, email, role from "user" order by email asc, id asc`,
+  );
+  return result.rows.map((row) => ({
+    id: String(row.id),
+    user_id: row.user_id === null || row.user_id === undefined ? null : Number(row.user_id),
+    first_name: (row.first_name as string | null) ?? null,
+    last_name: (row.last_name as string | null) ?? null,
+    email: String(row.email),
+    role: String(row.role),
+  }));
+}
+
+export async function randomDemoBanner() {
+  const result = await pool.query(`select banner_key, image, content_type from demo_banner order by random() limit 1`);
+  const row = result.rows[0] as { banner_key: string; image: Buffer | Uint8Array; content_type: 'image/jpeg' | 'image/png' } | undefined;
+  if (!row) return null;
+  return { bannerKey: row.banner_key, image: Buffer.from(row.image), contentType: row.content_type };
 }
 
 export function toCampaignJson(record: CampaignRecord): CampaignJson {
   return {
     campaign_id: record.campaignId,
+    public_id: record.publicId,
+    name: record.name,
     owner_id: record.ownerId,
     status: record.status,
     width: BANNER_WIDTH,
@@ -155,9 +181,17 @@ export function toCampaignJson(record: CampaignRecord): CampaignJson {
   };
 }
 
+function addressFilter(campaignId: string): { clause: string; values: unknown[] } | null {
+  if (isCampaignId(campaignId)) return { clause: 'c.campaign_id = $1', values: [campaignId] };
+  if (isPublicId(campaignId)) return { clause: 'c.public_id = $1', values: [Number(campaignId)] };
+  return null;
+}
+
 function mapRow(row: Record<string, unknown>): CampaignRecord {
   return {
     campaignId: String(row.campaign_id),
+    publicId: row.public_id === null || row.public_id === undefined ? null : Number(row.public_id),
+    name: (row.name as string | null) ?? null,
     ownerId: String(row.owner_id),
     status: row.status as CampaignRecord['status'],
     trafficCategory: (row.traffic_category ?? null) as TrafficCategory | null,
