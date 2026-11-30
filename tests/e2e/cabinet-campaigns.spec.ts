@@ -77,9 +77,11 @@ async function prepareActiveCampaign(page: import('@playwright/test').Page) {
   await page.getByLabel('Ставка, USD').fill('1.500');
   await page.getByRole('button', { name: 'Обновить' }).click();
   await expect(page.getByRole('status')).toHaveText('Настройки сохранены.');
+  await page.waitForLoadState('networkidle');
   await page.getByLabel('Изображение').setInputFiles(banner);
+  await expect(page.getByRole('img', { name: 'Предпросмотр баннера 300×250' })).toBeVisible();
   await page.getByLabel('Ссылка перехода').fill('https://example.com/landing');
-  await page.getByRole('button', { name: 'Добавить креатив' }).click();
+  await page.getByRole('button', { name: 'Сохранить креатив' }).click();
   await expect(page.getByRole('img', { name: 'Текущий креатив' })).toBeVisible();
   await page.getByRole('button', { name: 'Включить' }).click();
   await expect(page.getByText('Активна', { exact: true })).toBeVisible();
@@ -119,7 +121,7 @@ test('administrator pauses a campaign and the owner resumes it before deletion',
   await expect(page.getByText(email)).toBeVisible();
   await page.getByRole('link', { name: 'Тестовая кампания' }).click();
   await expect(page).toHaveURL(campaignUrl);
-  await page.getByRole('button', { name: 'Поставить на паузу' }).click();
+  await page.getByRole('button', { name: 'Поставить кампанию на паузу' }).click();
   await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Выйти' }).click();
   await login(page, email);
@@ -130,12 +132,69 @@ test('administrator pauses a campaign and the owner resumes it before deletion',
   await page.getByRole('button', { name: 'Выйти' }).click();
   await login(page, adminEmail);
   await page.goto(campaignUrl);
-  await page.getByRole('button', { name: 'Поставить на паузу' }).click();
+  await page.getByRole('button', { name: 'Поставить кампанию на паузу' }).click();
   await expect(page.getByText('На паузе', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Удалить кампанию' }).click();
+  await page.getByRole('button', { name: 'Удалить', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Кампаний пока нет' })).toBeVisible();
   await page.goto(campaignUrl);
   await expect(page.getByRole('heading', { name: 'Кампания не найдена' })).toBeVisible();
+});
+
+test('editor header, targeting summary and creative controls follow the agreed layout', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await register(page, `layout-${Date.now()}@example.com`);
+  await page.getByRole('button', { name: 'Создать кампанию' }).click();
+  const category = page.getByRole('dialog').getByLabel('Категория трафика');
+  await category.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').getByLabel('Модель оплаты').selectOption('CPM');
+  await page.getByLabel('Название').fill('Кампания оформления');
+  await page.getByRole('button', { name: 'Создать', exact: true }).click();
+  await expect(page).toHaveURL(/\/cabinet\/campaigns\//);
+
+  const back = page.getByRole('link', { name: 'К списку кампаний' });
+  await expect.soft(back.locator('svg')).toBeVisible();
+  const header = page.locator('.detail-head');
+  await expect.soft(header.getByRole('heading', { name: 'Кампания оформления' })).toBeVisible();
+  await expect.soft(header.getByText('На паузе', { exact: true })).toBeVisible();
+  await expect.soft(header.getByRole('button', { name: 'Включить кампанию' })).toBeVisible();
+  await expect.soft(header.getByRole('button', { name: 'Удалить' })).toBeVisible();
+
+  const countriesSummary = page.locator('summary', { hasText: 'Страны · Все' });
+  const devicesSummary = page.locator('summary', { hasText: 'Устройства · Все' });
+  await expect(countriesSummary).toBeVisible();
+  await expect(devicesSummary).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'США (US)' })).toBeHidden();
+  await countriesSummary.click();
+  await page.getByRole('checkbox', { name: 'США (US)' }).check();
+  await page.getByRole('checkbox', { name: 'Канада (CA)' }).check();
+  await expect(page.locator('summary', { hasText: 'Страны · US, CA' })).toBeVisible();
+
+  const styledSelect = await page.evaluate(() => [...document.styleSheets].some((sheet) => {
+    try {
+      return [...sheet.cssRules].some((rule) => rule.cssText.includes('::picker(select)') && rule.cssText.includes('base-select'));
+    } catch {
+      return false;
+    }
+  }));
+  expect.soft(styledSelect, 'styled open select rules').toBe(true);
+  const fileButton = await page.locator('input[type="file"]').evaluate((element) => {
+    const style = getComputedStyle(element, '::file-selector-button');
+    return { radius: style.borderRadius, weight: style.fontWeight };
+  });
+  expect.soft(fileButton).toEqual({ radius: '7px', weight: '600' });
+
+  const creativeOrder = await page.locator('form').nth(1).evaluate((form) => {
+    const nodes = [...form.querySelectorAll('.creative-preview, #creative-image, #creative-name, #click-url, button')]
+      .map((node) => node.id || node.className);
+    return nodes;
+  });
+  expect.soft(creativeOrder.indexOf('creative-preview')).toBeLessThan(creativeOrder.indexOf('creative-image'));
+  expect.soft(creativeOrder.indexOf('creative-image')).toBeLessThan(creativeOrder.indexOf('creative-name'));
+  expect.soft(creativeOrder.indexOf('creative-name')).toBeLessThan(creativeOrder.indexOf('click-url'));
+  await expect.soft(page.getByRole('button', { name: 'Сохранить креатив' })).toBeVisible();
 });
 
 test('another advertiser cannot open a campaign by its address', async ({ page }) => {

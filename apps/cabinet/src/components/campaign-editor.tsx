@@ -10,6 +10,7 @@ import {
   TRAFFIC_CATEGORIES,
   CampaignError,
   parseBidUsd,
+  statusLabel,
   type CampaignJson,
   type CampaignStatus,
 } from '../lib/campaigns/rules';
@@ -192,8 +193,30 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
 
   const shownPreview = previewUrl || (savedCreative ? `/api/campaigns/${campaign.campaign_id}/creative/image` : '');
   const bidHint = model === 'CPM' ? 'от $0.001 за 1000 показов' : 'от $0.001 за клик';
+  const publicLabel = campaign.public_id === null ? campaign.campaign_id : `#${campaign.public_id}`;
+  const statusAction = active ? 'Поставить кампанию на паузу' : 'Включить кампанию';
+  const settingsDirty = settingsAreDirty();
+  const creativeDirty = creativeIsDirty();
 
-  return <div className="split">
+  return <>
+    <div className="detail-head">
+      <div className="heading">
+        <p className="eyebrow">Кампания {publicLabel} · Banner {campaign.width}×{campaign.height}</p>
+        <h1>{campaign.name ?? 'Без названия'}</h1>
+      </div>
+      <div className="row">
+        <span className={active ? 'state active' : 'state'}>{statusLabel(campaign.status)}</span>
+        <button type="button" className="icon-button" aria-label={statusAction} title={statusAction} disabled={pending} onClick={active ? pause : activate}>
+          <span aria-hidden="true">{active ? '⏸' : '▶'}</span>
+        </button>
+        {!active && <button type="button" className="button danger" disabled={pending} onClick={() => remove(returnTo)}>
+          <TrashIcon /> Удалить
+        </button>}
+      </div>
+    </div>
+    {notice && <p role="status" className="notice">{notice}</p>}
+    {error && <p role="alert" className="form-error">{error}</p>}
+    <div className="split">
     <form className="panel pad form" onSubmit={saveSettings}>
       <div className="stack">
         <h2>Настройки кампании</h2>
@@ -222,23 +245,31 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
       <span className="small muted">{bidHint}</span>
       <fieldset>
         <legend>Таргетинг</legend>
-        <p className="small muted">Страны</p>
-        <div className="checks">
-          {COUNTRIES.map((code) => <label key={code}>
-            <input type="checkbox" name="country" value={code} checked={countries.includes(code)} disabled={pending}
-              onChange={() => toggle(countries, code, setCountries)} /> {COUNTRY_LABELS[code]} ({code})
-          </label>)}
+        <div className="stack">
+          <details>
+            <summary><span>Страны</span> <span className="small muted">{countries.length ? `· ${countries.join(', ')}` : '· Все'}</span></summary>
+            <div className="checks">
+              {COUNTRIES.map((code) => <label key={code}>
+                <input type="checkbox" name="country" value={code} checked={countries.includes(code)} disabled={pending}
+                  onChange={() => toggle(countries, code, setCountries)} /> {COUNTRY_LABELS[code]} ({code})
+              </label>)}
+            </div>
+          </details>
+          <details>
+            <summary><span>Устройства</span> <span className="small muted">{devices.length ? `· ${devices.join(', ')}` : '· Все'}</span></summary>
+            <div className="checks">
+              {DEVICES.map((device) => <label key={device}>
+                <input type="checkbox" name="device" value={device} checked={devices.includes(device)} disabled={pending}
+                  onChange={() => toggle(devices, device, setDevices)} /> {device}
+              </label>)}
+            </div>
+          </details>
         </div>
-        <p className="small muted">Устройства</p>
-        <div className="checks">
-          {DEVICES.map((device) => <label key={device}>
-            <input type="checkbox" name="device" value={device} checked={devices.includes(device)} disabled={pending}
-              onChange={() => toggle(devices, device, setDevices)} /> {device}
-          </label>)}
-        </div>
-        <p className="small muted">Пустые списки не ограничивают страну или устройство.</p>
       </fieldset>
-      <button className="button primary" type="submit" disabled={pending}>Обновить</button>
+      <div className="row">
+        <button className="button primary" type="submit" disabled={pending}>Обновить</button>
+        {settingsDirty && <span className="small muted">Есть несохранённые изменения</span>}
+      </div>
     </form>
     <form className="panel pad form" onSubmit={saveCreative}>
       <div className="stack">
@@ -250,12 +281,6 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
           ? <img alt={previewUrl ? 'Предпросмотр баннера 300×250' : 'Текущий креатив'} src={shownPreview} />
           : <span>Баннер появится здесь</span>}
       </div>
-      <label className="field" htmlFor="creative-name">Название креатива
-        <input id="creative-name" value={creativeName} disabled={active || pending} onChange={(event) => setCreativeName(event.target.value)} />
-      </label>
-      <label className="field" htmlFor="click-url">Ссылка перехода
-        <input id="click-url" type="url" value={clickUrl} disabled={active || pending} onChange={(event) => setClickUrl(event.target.value)} />
-      </label>
       {!active && <>
         <label className="field" htmlFor="creative-image">Изображение
           <input id="creative-image" key={revision} type="file" accept="image/jpeg,image/png" disabled={pending}
@@ -267,19 +292,26 @@ export function CampaignEditor({ campaign, returnTo }: { campaign: CampaignJson;
         </label>
         <button className="button" type="button" disabled={pending} onClick={useDemo}>Использовать демо-баннер</button>
       </>}
-      <div className="editor-actions">
-        <button className="button primary" type="submit" disabled={active || pending}>{savedCreative ? 'Заменить креатив' : 'Добавить креатив'}</button>
-        {savedCreative && <button type="button" className="button" disabled={active || pending} onClick={removeCreative}>Удалить креатив</button>}
+      <label className="field" htmlFor="creative-name">Название креатива
+        <input id="creative-name" value={creativeName} disabled={active || pending} onChange={(event) => setCreativeName(event.target.value)} />
+      </label>
+      <label className="field" htmlFor="click-url">Ссылка перехода
+        <input id="click-url" type="url" value={clickUrl} disabled={active || pending} onChange={(event) => setClickUrl(event.target.value)} />
+      </label>
+      <div className="row">
+        <button className="button primary" type="submit" disabled={active || pending}>Сохранить креатив</button>
+        {savedCreative && <button type="button" className="text-button" disabled={active || pending} onClick={removeCreative}>Удалить креатив</button>}
+        {creativeDirty && <span className="small muted">Есть несохранённые изменения</span>}
       </div>
     </form>
-    <div className="editor-actions">
-      {campaign.status !== 'active' && <button type="button" className="button primary" disabled={pending} onClick={activate}>Включить</button>}
-      {campaign.status === 'active' && <button type="button" className="button" disabled={pending} onClick={pause}>Поставить на паузу</button>}
-      {campaign.status !== 'active' && <button type="button" className="button danger" disabled={pending} onClick={() => remove(returnTo)}>Удалить кампанию</button>}
     </div>
-    {notice && <p role="status" className="notice">{notice}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
-  </div>;
+  </>;
+}
+
+function TrashIcon() {
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+  </svg>;
 }
 
 function bidForSubmit(status: CampaignStatus, value: string) {

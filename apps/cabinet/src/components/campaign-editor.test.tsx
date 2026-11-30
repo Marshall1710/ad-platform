@@ -52,9 +52,92 @@ test('unsaved settings block activation and pause still sends the request', asyn
   const request = vi.spyOn(globalThis, 'fetch');
   render(<CampaignEditor campaign={{ ...campaign, bid_usd: '1.000', creative: { name: null, click_url: 'https://example.com', content_type: 'image/png' } }} returnTo="/cabinet" />);
   fireEvent.change(screen.getByLabelText('Ставка, USD'), { target: { value: '1,250' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Включить' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Включить кампанию' }));
   expect((await screen.findByRole('alert')).textContent).toBe('Сначала обновите настройки');
   expect(request).not.toHaveBeenCalled();
+});
+
+const ready = {
+  ...campaign,
+  traffic_category: 'mainstream' as const,
+  bid_usd: '1.000',
+  countries: ['US', 'CA'],
+  creative: { name: null, click_url: 'https://example.com', content_type: 'image/png' as const },
+};
+
+test('inactive header keeps status, activation and deletion beside the campaign name', () => {
+  render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
+  const heading = screen.getByRole('heading', { level: 1, name: 'Тестовая кампания' });
+  const header = heading.closest('.detail-head');
+  expect(header?.textContent).toContain('На паузе');
+  expect(header?.querySelector('button[aria-label="Включить кампанию"]')).toBeTruthy();
+  expect(header?.textContent).toContain('Удалить');
+});
+
+test('active header offers pause and hides deletion', () => {
+  render(<CampaignEditor campaign={{ ...ready, status: 'active' }} returnTo="/cabinet" />);
+  const header = screen.getByRole('heading', { level: 1 }).closest('.detail-head');
+  expect(header?.querySelector('button[aria-label="Поставить кампанию на паузу"]')).toBeTruthy();
+  expect(header?.textContent).not.toContain('Удалить');
+});
+
+test('activation warning stays next to the header and leaves the status unchanged', async () => {
+  const request = vi.spyOn(globalThis, 'fetch');
+  render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
+  fireEvent.change(screen.getByLabelText('Ставка, USD'), { target: { value: '1,250' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Включить кампанию' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe('Сначала обновите настройки');
+  const settings = screen.getByRole('heading', { name: 'Настройки кампании' });
+  expect(alert.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(request).not.toHaveBeenCalled();
+});
+
+test('a settings draft is marked only beside update, and pause still sends the request', async () => {
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+  render(<CampaignEditor campaign={{ ...ready, status: 'active' }} returnTo="/cabinet" />);
+  fireEvent.change(screen.getByLabelText('Ставка, USD'), { target: { value: '1,250' } });
+  const update = screen.getByRole('button', { name: 'Обновить' });
+  expect(update.parentElement?.classList.contains('row')).toBe(true);
+  expect(update.closest('form')?.textContent).toContain('Есть несохранённые изменения');
+  expect(screen.getByRole('button', { name: 'Сохранить креатив' }).closest('form')?.textContent).not.toContain('Есть несохранённые изменения');
+  fireEvent.click(screen.getByRole('button', { name: 'Поставить кампанию на паузу' }));
+  await waitFor(() => expect(request).toHaveBeenCalled());
+});
+
+test('a creative draft is marked only beside its own save action', () => {
+  render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
+  fireEvent.change(screen.getByLabelText('Название креатива'), { target: { value: 'Черновик' } });
+  expect(screen.getByRole('button', { name: 'Сохранить креатив' }).closest('form')?.textContent).toContain('Есть несохранённые изменения');
+  expect(screen.getByRole('button', { name: 'Обновить' }).closest('form')?.textContent).not.toContain('Есть несохранённые изменения');
+});
+
+test('targeting opens collapsed and summarizes the current choice', () => {
+  render(<CampaignEditor campaign={ready} returnTo="/cabinet" />);
+  const groups = document.querySelectorAll('details');
+  expect(groups[0].open).toBe(false);
+  expect(groups[1].open).toBe(false);
+  expect(groups[0].querySelector('summary')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Страны · US, CA');
+  expect(groups[1].querySelector('summary')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Устройства · Все');
+  fireEvent.click(groups[0].querySelector('summary') as HTMLElement);
+  expect((screen.getByRole('checkbox', { name: 'США (US)' }) as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByRole('checkbox', { name: 'Канада (CA)' }) as HTMLInputElement).checked).toBe(true);
+});
+
+test('creative fields follow preview, image, name and link under one save action', () => {
+  render(<CampaignEditor campaign={campaign} returnTo="/cabinet" />);
+  const preview = screen.getByText('Баннер появится здесь');
+  const image = screen.getByLabelText('Изображение');
+  const sample = screen.getByRole('button', { name: 'Использовать демо-баннер' });
+  const creativeName = screen.getByLabelText('Название креатива');
+  const link = screen.getByLabelText('Ссылка перехода');
+  const follows = (earlier: Element, later: Element) => (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  expect(follows(preview, image)).toBe(true);
+  expect(follows(image, sample)).toBe(true);
+  expect(follows(sample, creativeName)).toBe(true);
+  expect(follows(creativeName, link)).toBe(true);
+  expect(screen.getByRole('button', { name: 'Сохранить креатив' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Добавить креатив' })).toBeNull();
 });
 
 test('demo banner fills an empty link and previews the image before saving', async () => {
