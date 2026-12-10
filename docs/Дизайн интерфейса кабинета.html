@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Дизайн интерфейса кабинета рекламодателя</title>
+  <style>
+    :root { color-scheme: light dark; background: light-dark(#fff, #18181b); }
+    body { margin: 0; }
+    #cabinet-prototype { max-width: 1280px; margin-inline: auto; }
+  </style>
+</head>
+<body>
+<!--
+  Агенту, реализующему интерфейс кабинета
+
+  Используй этот файл как визуальный эталон. Открой его в браузере и
+  пройди сценарии обеих ролей. Перенеси компоновку, навигацию, светлую
+  и тёмную темы, стили полей и состояний, включая списки и выбор файла.
+
+  Предметные правила и критерии бери из «Пользовательские сценарии и
+  требования.md» рядом с этим файлом (UI-01–UI-08, CAM-01–CAM-12, BAL-01–02)
+  и из актуальной спецификации задачи. Для действующих операций с
+  кампаниями смотри ../specs/003-cabinet-campaigns/contracts/cabinet-campaigns.md.
+  Если макет и требования расходятся, уточни расхождение до реализации.
+
+  Проверь в новом интерфейсе оба маршрута.
+  • Рекламодатель создаёт кампанию по трём обязательным полям, отдельно
+    сохраняет настройки через «Обновить» и креатив, включает кампанию,
+    ставит её на паузу и может удалить, когда она неактивна.
+  • Администратор выбирает рекламодателя, видит его профиль и кампании,
+    управляет ими и пополняет баланс с проверкой положительной суммы.
+  • Проверь пустой список, блокировку включения при несохранённых
+    настройках или креативе, ограничения редактирования активной кампании
+    и возможность поставить её на паузу с несохранёнными правками.
+
+  Превью креатива — часть дизайна редактора. Покажи сохранённое изображение
+  и предпросмотр нового файла после выбора. Файл сохраняется отдельным действием.
+  Кнопка «Использовать демо-баннер», переключатель демо-роли, демо-вход и
+  примерные данные предназначены для проверки макета. В рабочем кабинете
+  используй обычный вход, права пользователя и действующие API проекта.
+
+  JavaScript ниже имитирует действия на демоданных в памяти браузера.
+  После перезагрузки страницы макет возвращается в исходное состояние.
+-->
+<!-- Lucide icons, https://lucide.dev
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="cabinet-icon-layers" viewBox="0 0 24 24">
+    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path>
+    <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path>
+    <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path>
+  </symbol>
+  <symbol id="cabinet-icon-wallet" viewBox="0 0 24 24">
+    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
+    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+  </symbol>
+  <symbol id="cabinet-icon-plus" viewBox="0 0 24 24">
+    <path d="M5 12h14"></path>
+    <path d="M12 5v14"></path>
+  </symbol>
+  <symbol id="cabinet-icon-panels-top-left" viewBox="0 0 24 24">
+    <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+    <path d="M3 9h18"></path>
+    <path d="M9 21V9"></path>
+  </symbol>
+  <symbol id="cabinet-icon-image-plus" viewBox="0 0 24 24">
+    <path d="M16 5h6"></path>
+    <path d="M19 2v6"></path>
+    <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"></path>
+    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+    <circle cx="9" cy="9" r="2"></circle>
+  </symbol>
+  <symbol id="cabinet-icon-arrow-left" viewBox="0 0 24 24">
+    <path d="m12 19-7-7 7-7"></path>
+    <path d="M19 12H5"></path>
+  </symbol>
+  <symbol id="cabinet-icon-trash-2" viewBox="0 0 24 24">
+    <path d="M10 11v6"></path>
+    <path d="M14 11v6"></path>
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
+    <path d="M3 6h18"></path>
+    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+  </symbol>
+  <symbol id="cabinet-icon-users-round" viewBox="0 0 24 24">
+    <path d="M18 21a8 8 0 0 0-16 0"></path>
+    <circle cx="10" cy="8" r="5"></circle>
+    <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path>
+  </symbol>
+  <symbol id="cabinet-icon-circle-user-round" viewBox="0 0 24 24">
+    <path d="M17.925 20.056a6 6 0 0 0-11.851.001"></path>
+    <circle cx="12" cy="11" r="4"></circle>
+    <circle cx="12" cy="12" r="10"></circle>
+  </symbol>
+  <symbol id="cabinet-icon-log-out" viewBox="0 0 24 24">
+    <path d="m16 17 5-5-5-5"></path>
+    <path d="M21 12H9"></path>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+  </symbol>
+</svg>
+
+<div id="cabinet-prototype" aria-label="Кабинет рекламодателя"></div>
+<style>
+#cabinet-prototype {
+  color-scheme: light dark;
+  --background: light-dark(#f6f5fc, #1b1926);
+  --paper: light-dark(#fff, #252233);
+  --ink: light-dark(#211b3c, #f4efff);
+  --quiet: light-dark(#67617b, #b9b2cc);
+  --line: light-dark(#eae6f3, #3d374d);
+  --field: light-dark(#fbfaff, #201d2c);
+  --soft: light-dark(#eeebff, #372951);
+  --accent: #6550d8;
+  --violet: light-dark(#513aba, #c7b8ff);
+  --green-ink: light-dark(#16614b, #88e0bd);
+  --green-bg: light-dark(#e4f5ee, #263d36);
+  --red-ink: light-dark(#9f303e, #ffb1bc);
+  --red-bg: light-dark(#fff0f3, #482935);
+  --radius: 22px;
+  --shadow: 0 12px 34px light-dark(#3923770a, #0b081f40);
+  position: relative;
+  color: var(--ink);
+  font: 400 14px/1.5 "Inter", "Segoe UI", sans-serif;
+}
+#cabinet-prototype *, #cabinet-prototype *::before, #cabinet-prototype *::after { box-sizing: border-box; }
+#cabinet-prototype [hidden] { display: none !important; }
+#cabinet-prototype h1, #cabinet-prototype h2, #cabinet-prototype p, #cabinet-prototype fieldset { margin: 0; }
+#cabinet-prototype h1 { font-size: clamp(26px, 4vw, 39px); font-weight: 650; line-height: 1.1; letter-spacing: -.05em; overflow-wrap: anywhere; }
+#cabinet-prototype h2 { font-size: 17px; line-height: 1.3; font-weight: 650; letter-spacing: -.025em; }
+#cabinet-prototype button, #cabinet-prototype input, #cabinet-prototype select { font: inherit; }
+#cabinet-prototype button { cursor: pointer; }
+#cabinet-prototype button:focus-visible, #cabinet-prototype input:focus-visible,
+#cabinet-prototype select:focus-visible, #cabinet-prototype summary:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+#cabinet-prototype button:disabled, #cabinet-prototype input:disabled, #cabinet-prototype select:disabled { opacity: .67; cursor: default; }
+#cabinet-prototype svg { flex: none; }
+#cabinet-prototype .shell { display: grid; grid-template-columns: 178px minmax(0, 1fr); min-height: 598px; background: var(--background); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+#cabinet-prototype .rail { display: flex; flex-direction: column; gap: 30px; padding: 23px 13px 17px; color: #fff; background: radial-gradient(ellipse at 1% 100%, #aa8dfc 0, transparent 49%), linear-gradient(170deg, #5843cc, var(--accent) 55%, #7059e5); }
+#cabinet-prototype .brand { display: flex; gap: 9px; align-items: center; margin: 0 6px; font-size: 17px; font-weight: 650; letter-spacing: -.04em; white-space: nowrap; }
+#cabinet-prototype .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; color: #563cc6; background: #fff; border-radius: 11px; }
+#cabinet-prototype .rail-nav { display: grid; gap: 6px; }
+#cabinet-prototype .rail button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 12px; text-align: left; }
+#cabinet-prototype .rail button:hover { background: #ffffff24; }
+#cabinet-prototype .rail button:focus-visible { outline-color: #fff; }
+#cabinet-prototype .rail button[aria-current="page"] { color: #352582; background: #fff; box-shadow: 0 5px 18px #39237727; font-weight: 650; }
+#cabinet-prototype .rail-bottom { margin-top: auto; border-top: 1px solid #ffffff50; padding-top: 10px; }
+#cabinet-prototype .work { min-width: 0; }
+#cabinet-prototype .bar { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 100px 13px 26px; border-bottom: 1px solid var(--line); background: var(--paper); }
+#cabinet-prototype .bar-label { color: var(--quiet); font-size: 13px; }
+#cabinet-prototype .role-select { max-width: 100%; color: var(--ink); background: var(--field); padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; }
+#cabinet-prototype .content { display: grid; align-content: start; gap: 18px; padding: 24px 26px 28px; }
+#cabinet-prototype .overview { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 6px 0; }
+#cabinet-prototype .heading, #cabinet-prototype .stack { display: grid; align-content: start; gap: 9px; min-width: 0; }
+#cabinet-prototype .eyebrow { display: flex; gap: 6px; align-items: center; color: var(--violet); font-size: 12px; font-weight: 650; }
+#cabinet-prototype .muted { color: var(--quiet); }
+#cabinet-prototype .small { font-size: 12px; }
+#cabinet-prototype .balance { display: flex; align-items: center; gap: 12px; min-width: 168px; padding: 13px 16px; background: var(--soft); border-radius: 18px; }
+#cabinet-prototype .balance-icon { display: grid; place-items: center; width: 37px; height: 37px; color: var(--violet); background: var(--paper); border-radius: 12px; }
+#cabinet-prototype .balance strong { display: block; font-size: 23px; line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+#cabinet-prototype .panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+#cabinet-prototype .pad { padding: 19px; }
+#cabinet-prototype .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 16px; }
+#cabinet-prototype .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#cabinet-prototype .button, #cabinet-prototype .text-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--ink); font-weight: 600; }
+#cabinet-prototype .button { min-height: 39px; padding: 8px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 11px; }
+#cabinet-prototype .button:hover:not(:disabled) { background: var(--soft); }
+#cabinet-prototype .primary { color: #fff; background: var(--accent); border-color: transparent; }
+#cabinet-prototype .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), #160347 13%); }
+#cabinet-prototype .danger { color: var(--red-ink); }
+#cabinet-prototype .danger:hover:not(:disabled) { background: var(--red-bg); }
+#cabinet-prototype .text-button { min-height: 29px; padding: 2px 0; border: 0; background: transparent; text-align: left; }
+#cabinet-prototype .text-button:hover { color: var(--violet); text-decoration: underline; }
+#cabinet-prototype .icon-button { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--violet); background: var(--soft); border: 1px solid transparent; border-radius: 10px; }
+#cabinet-prototype .icon-button:hover { border-color: var(--violet); }
+#cabinet-prototype .state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; white-space: nowrap; border-radius: 999px; background: var(--background); color: var(--quiet); font-size: 12px; }
+#cabinet-prototype .state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+#cabinet-prototype .state.active { background: var(--green-bg); color: var(--green-ink); }
+#cabinet-prototype .table-wrap { overflow-x: auto; }
+#cabinet-prototype table { width: 100%; border-collapse: collapse; color: var(--ink); text-align: left; }
+#cabinet-prototype th { background: var(--field); color: var(--quiet); font-size: 12px; font-weight: 550; }
+#cabinet-prototype th, #cabinet-prototype td { padding: 11px 10px; border-top: 1px solid var(--line); }
+#cabinet-prototype th:first-child, #cabinet-prototype td:first-child { padding-left: 16px; }
+#cabinet-prototype th:last-child, #cabinet-prototype td:last-child { padding-right: 16px; }
+#cabinet-prototype .campaign-cell { min-width: 145px; }
+#cabinet-prototype .campaign-cell .row { flex-wrap: nowrap; }
+#cabinet-prototype .campaign-cell .text-button { overflow-wrap: anywhere; }
+#cabinet-prototype .campaign-mark { display: grid; place-items: center; flex: none; width: 33px; height: 33px; color: var(--violet); background: var(--soft); border-radius: 10px; }
+#cabinet-prototype .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#cabinet-prototype .empty { display: grid; justify-items: center; gap: 10px; padding: 38px 18px; text-align: center; border-top: 1px solid var(--line); }
+#cabinet-prototype .empty .campaign-mark { width: 46px; height: 46px; border-radius: 15px; }
+#cabinet-prototype .detail-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 14px; }
+#cabinet-prototype .detail-head > .heading { flex: 1; }
+#cabinet-prototype .split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+#cabinet-prototype .form, #cabinet-prototype .info { display: grid; gap: 14px; }
+#cabinet-prototype .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#cabinet-prototype .field { display: grid; gap: 5px; color: var(--ink); font-size: 13px; font-weight: 550; min-width: 0; }
+#cabinet-prototype .field input, #cabinet-prototype .field select, #cabinet-prototype details > summary { min-height: 40px; min-width: 0; width: 100%; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 14px; font-weight: 400; }
+#cabinet-prototype .field input::placeholder { color: var(--quiet); }
+#cabinet-prototype .field input[aria-invalid="true"] { border-color: var(--red-ink); }
+#cabinet-prototype .field input[type="file"] { padding: 4px; color: var(--quiet); }
+#cabinet-prototype input::file-selector-button {
+  margin-inline-end: 9px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--violet);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#cabinet-prototype input::file-selector-button:hover {
+  border-color: color-mix(in srgb, var(--violet) 35%, transparent);
+  background: color-mix(in srgb, var(--soft), var(--violet) 9%);
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  #cabinet-prototype select, #cabinet-prototype select::picker(select) { appearance: base-select; }
+  #cabinet-prototype select:not(:disabled) { cursor: pointer; }
+  #cabinet-prototype select:open { border-color: var(--violet); }
+  #cabinet-prototype select::picker-icon { color: var(--violet); }
+  #cabinet-prototype select:open::picker-icon { rotate: 180deg; }
+  #cabinet-prototype select::picker(select) {
+    margin-block: 5px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 8px 22px light-dark(#28195e24, #08061080);
+  }
+  #cabinet-prototype option { gap: 8px; min-height: 34px; border-radius: 7px; padding: 7px 9px; }
+  #cabinet-prototype option:hover, #cabinet-prototype option:focus {
+    background: var(--background);
+    color: var(--ink);
+  }
+  #cabinet-prototype option:checked { background: var(--soft); color: var(--violet); }
+  #cabinet-prototype option::checkmark { order: 1; margin-inline-start: auto; }
+}
+#cabinet-prototype fieldset { padding: 0; border: none; min-width: 0; }
+#cabinet-prototype legend { margin-bottom: 7px; padding: 0; font-weight: 600; }
+#cabinet-prototype details > summary { cursor: pointer; overflow-wrap: anywhere; }
+#cabinet-prototype .checks { display: grid; gap: 7px; margin-top: 9px; }
+#cabinet-prototype .checks label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+#cabinet-prototype input[type="checkbox"] { accent-color: var(--accent); }
+#cabinet-prototype .creative-preview { display: grid; align-items: center; justify-items: center; width: 100%; max-width: 300px; aspect-ratio: 6/5; margin: 0 auto; border: 1px dashed var(--line); border-radius: 14px; overflow: hidden; background: radial-gradient(circle, var(--line) 1px, transparent 1.3px) 0 0/13px 13px, var(--field); color: var(--quiet); }
+#cabinet-prototype .creative-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#cabinet-prototype .creative-preview > .stack { justify-items: center; }
+#cabinet-prototype .notice { padding: 10px 13px; border-radius: 10px; color: var(--green-ink); background: var(--green-bg); overflow-wrap: anywhere; }
+#cabinet-prototype .notice.error { color: var(--red-ink); background: var(--red-bg); }
+#cabinet-prototype .info { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; }
+#cabinet-prototype .info dd { margin: 4px 0 0; overflow-wrap: anywhere; font-weight: 550; }
+#cabinet-prototype .break { overflow-wrap: anywhere; }
+#cabinet-prototype dialog { width: min(435px, calc(100% - 26px)); max-height: 90%; padding: 20px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 22px 60px #170d3845; }
+#cabinet-prototype dialog::backdrop { background: #231a426e; }
+#cabinet-prototype .auth { display: grid; justify-items: center; background: var(--background); border: 1px solid var(--line); border-radius: 25px; padding: 26px 14px; }
+#cabinet-prototype .auth > .panel { width: min(100%, 415px); }
+#cabinet-prototype .auth .brand { margin: 0; }
+#cabinet-prototype .auth .brand-mark { color: #fff; background: var(--accent); }
+#cabinet-prototype .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 760px) {
+  #cabinet-prototype .shell { grid-template-columns: 1fr; min-height: 0; }
+  #cabinet-prototype .rail { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 9px; padding: 10px; }
+  #cabinet-prototype .rail-nav { display: flex; flex-wrap: wrap; }
+  #cabinet-prototype .rail-bottom { margin: 0 0 0 auto; border: 0; padding: 0; }
+  #cabinet-prototype .rail button { white-space: nowrap; width: auto; }
+  #cabinet-prototype .bar { min-height: 52px; padding: 8px 13px; }
+  #cabinet-prototype .content { padding: 18px 13px; }
+}
+@media (max-width: 540px) {
+  #cabinet-prototype .rail .brand { flex-basis: 100%; }
+  #cabinet-prototype .rail button { padding: 7px; font-size: 12px; }
+  #cabinet-prototype .split { grid-template-columns: 1fr; }
+  #cabinet-prototype .balance { min-width: 0; padding: 9px 11px; gap: 7px; }
+  #cabinet-prototype .balance strong { font-size: 18px; }
+  #cabinet-prototype .balance-icon { display: none; }
+  #cabinet-prototype .campaign-cell { min-width: 105px; }
+  #cabinet-prototype .campaign-cell .campaign-mark, #cabinet-prototype .traffic-col { display: none; }
+  #cabinet-prototype th, #cabinet-prototype td { padding: 8px 5px; }
+  #cabinet-prototype th:first-child, #cabinet-prototype td:first-child { padding-left: 9px; }
+  #cabinet-prototype th:last-child, #cabinet-prototype td:last-child { padding-right: 9px; }
+  #cabinet-prototype .state { padding: 3px 5px; }
+  #cabinet-prototype .state::before { display: none; }
+}
+@media (pointer: coarse) {
+  #cabinet-prototype button, #cabinet-prototype .checks label { min-height: 44px; }
+  #cabinet-prototype .icon-button { min-width: 44px; }
+  #cabinet-prototype .field input, #cabinet-prototype .field select { font-size: 16px; }
+}
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('cabinet-prototype');
+  const demoDate = '27.11.2026';
+  const users = [
+    { id: 1, first: 'Анна', last: 'Морозова', email: 'anna@example.test', role: 'advertiser', cents: 24850, created: '03.11.2026', updated: '14.11.2026' },
+    { id: 2, first: 'Илья', last: 'Волков', email: 'ilya@example.test', role: 'advertiser', cents: 0, created: '15.11.2026', updated: '15.11.2026' },
+    { id: 3, first: 'Мария', last: 'Соколова', email: 'maria@example.test', role: 'admin', created: '01.11.2026', updated: '01.11.2026' }
+  ];
+  const countries = Object.entries({ US: 'Соединённые Штаты Америки', CA: 'Канада', BR: 'Бразилия', GB: 'Великобритания', DE: 'Германия', FR: 'Франция', ES: 'Испания', RU: 'Россия', IN: 'Индия', JP: 'Япония' });
+  const devices = [['desktop', 'desktop'], ['mobile', 'mobile']];
+  const sample = { name: 'North Studio', url: 'https://example.com', image: 'sample' };
+  const campaigns = [
+    { id: 101, owner: 1, name: 'North Studio · Зимняя коллекция', traffic: 'mainstream', model: 'CPM', bid: '1.250', status: 'active', countries: ['US', 'CA'], devices: ['desktop'], creative: sample },
+    { id: 102, owner: 1, name: 'City Guide · Мобильный трафик', traffic: 'mainstream', model: 'CPC', bid: '0.045', status: 'active', countries: [], devices: ['mobile'], creative: sample },
+    { id: 103, owner: 1, name: 'Промо · Ноябрь', traffic: 'mainstream', model: 'CPM', bid: '0.850', status: 'paused', countries: ['DE', 'FR'], devices: [], creative: sample },
+    { id: 104, owner: 1, name: 'Night Market · Тест', traffic: 'adult', model: 'CPC', bid: '', status: 'created', countries: [], devices: [], creative: null }
+  ];
+  const credentials = new Map(users.map(user => [user.id, 'demo1234']));
+  let nextCampaign = 105;
+  let userId = 1;
+  let screen = 'campaigns';
+  let selectedUser = 1;
+  let editedId = null;
+  let draft = null;
+  let message = null;
+  const byId = id => users.find(user => user.id === id);
+  const actor = () => byId(userId);
+  const isAdmin = () => actor()?.role === 'admin';
+  const owner = () => isAdmin() ? byId(selectedUser) : actor();
+  const fullName = user => `${user.first} ${user.last}`;
+  const money = cents => `$${(cents / 100).toFixed(2)}`;
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+  const icon = name => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <use href="#cabinet-icon-${name}"></use>
+  </svg>`;
+  const button = (label, action, className = '', attrs = '') => `<button type="button" class="button ${className}" data-action="${action}" ${attrs}>${label}</button>`;
+  const textButton = (label, action, attrs = '') => `<button type="button" class="text-button" data-action="${action}" ${attrs}>${label}</button>`;
+  const submit = label => `<button class="button primary" type="submit">${label}</button>`;
+  const brand = () => `<div class="brand"><span class="brand-mark">${icon('layers')}</span>Кабинет</div>`;
+
+  function createSample() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 250;
+    const context = canvas.getContext('2d');
+    const gradient = context.createLinearGradient(0, 250, 300, 0);
+    gradient.addColorStop(0, '#221943');
+    gradient.addColorStop(1, '#6350b8');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 300, 250);
+    context.fillStyle = '#d4bfff';
+    context.beginPath();
+    context.arc(246, 76, 52, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#443274';
+    context.beginPath();
+    context.moveTo(0, 210);
+    context.lineTo(165, 111);
+    context.lineTo(300, 200);
+    context.lineTo(300, 250);
+    context.lineTo(0, 250);
+    context.fill();
+    context.fillStyle = '#fff';
+    context.font = '600 14px sans-serif';
+    context.fillText('NORTH STUDIO', 23, 42);
+    context.font = '600 28px sans-serif';
+    context.fillText('Зимняя', 22, 99);
+    context.fillText('коллекция', 22, 130);
+    context.font = '500 13px sans-serif';
+    context.fillText('Смотреть коллекцию  →', 23, 220);
+    return canvas.toDataURL('image/png');
+  }
+
+  const sampleImage = createSample();
+
+  function stateLabel(campaign) {
+    return campaign.status === 'active'
+      ? '<span class="state active">Активна</span>'
+      : '<span class="state">На паузе</span>';
+  }
+
+  function statusButton(campaign) {
+    const active = campaign.status === 'active';
+    const label = active ? 'Поставить кампанию на паузу' : 'Включить кампанию';
+    return `<button class="icon-button" type="button" data-action="status" data-id="${campaign.id}" aria-label="${label}" title="${label}"><span aria-hidden="true">${active ? '⏸' : '▶'}</span></button>`;
+  }
+
+  function balance(user) {
+    return `<div class="balance"><span class="balance-icon">${icon('wallet')}</span><div><p class="small muted">Баланс</p><strong>${money(user.cents)}</strong></div></div>`;
+  }
+
+  function campaignList(user) {
+    const rows = campaigns.filter(campaign => campaign.owner === user.id);
+    const heading = isAdmin() ? 'Кампании рекламодателя' : 'Все кампании';
+    return `<section class="panel" aria-label="${heading}">
+      <div class="panel-head"><h2>${heading} <span class="small muted">· ${rows.length}</span></h2>${button(`${icon('plus')} Создать кампанию`, 'create', 'primary')}</div>
+      ${rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Кампания</th><th scope="col">Статус</th><th scope="col" class="traffic-col">Трафик</th><th scope="col">Ставка</th><th scope="col"><span class="visually-hidden">Действие</span></th></tr></thead><tbody>
+      ${rows.map(campaign => `<tr>
+        <td class="campaign-cell"><div class="row"><span class="campaign-mark">${icon('panels-top-left')}</span><div>${textButton(escape(campaign.name), 'edit', `data-id="${campaign.id}"`)}<div class="small muted">#${campaign.id} · Banner 300×250</div></div></div></td>
+        <td>${stateLabel(campaign)}</td><td class="traffic-col">${campaign.traffic}</td>
+        <td class="amount">${campaign.bid ? `$${campaign.bid}` : '—'}<div class="small muted">${campaign.model}</div></td><td>${statusButton(campaign)}</td>
+      </tr>`).join('')}</tbody></table></div>` : `<div class="empty"><span class="campaign-mark">${icon('panels-top-left')}</span><h2>Кампаний пока нет</h2><p class="muted">Создайте первую кампанию, чтобы настроить ставку и добавить баннер.</p></div>`}
+      </section>`;
+  }
+
+  function profile(user) {
+    const fields = [['Имя', user.first], ['Фамилия', user.last], ['Email', user.email], ['ID пользователя', `#${user.id}`], ['Роль', user.role === 'admin' ? 'Администратор' : 'Рекламодатель'], ['Создан', user.created], ['Обновлён', user.updated]];
+    return `<section class="panel pad form"><h2>Данные профиля</h2><dl class="info">${fields.map(([label, value]) => `<div><dt class="small muted">${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section>`;
+  }
+
+  function usersPage() {
+    return `<div class="heading"><h1>Пользователи</h1></div><section class="panel" aria-label="Список пользователей"><div class="table-wrap"><table><thead><tr><th scope="col">ID</th><th scope="col">Имя и фамилия</th><th scope="col">Email</th><th scope="col">Роль</th></tr></thead><tbody>
+      ${users.map(user => `<tr><td>#${user.id}</td><td>${user.role === 'advertiser' ? textButton(escape(fullName(user)), 'advertiser', `data-id="${user.id}"`) : escape(fullName(user))}</td><td class="break">${escape(user.email)}</td><td>${user.role === 'admin' ? 'Администратор' : 'Рекламодатель'}</td></tr>`).join('')}
+      </tbody></table></div></section>`;
+  }
+
+  function field(label, name, value = '', attrs = '', type = 'text') {
+    return `<label class="field">${label}<input name="${name}" type="${type}" value="${escape(value)}" ${attrs}></label>`;
+  }
+
+  function selectField(label, name, value, options, attrs = '') {
+    return `<label class="field">${label}<select name="${name}" ${attrs}>${options.map(option => `<option value="${option}" ${value === option ? 'selected' : ''}>${option || 'Выберите значение'}</option>`).join('')}</select></label>`;
+  }
+
+  function targeting(label, name, options, selected) {
+    const showCode = name === 'countries';
+    return `<details data-target="${name}"><summary><span>${label}</span> <span class="small muted" data-target-summary>${selected.length ? selected.join(', ') : '· Все'}</span></summary><div class="checks">${options.map(([value, text]) => `<label><input type="checkbox" name="${name}" value="${value}" ${selected.includes(value) ? 'checked' : ''}>${text}${showCode ? ` (${value})` : ''}</label>`).join('')}</div></details>`;
+  }
+
+  function preview(image) {
+    return image
+      ? `<img alt="Предпросмотр баннера 300×250" src="${escape(image === 'sample' ? sampleImage : image)}">`
+      : `<div class="stack">${icon('image-plus')}<span class="small">Banner 300×250</span></div>`;
+  }
+
+  function bidHint(model) {
+    return model === 'CPM' ? 'от $0.001 за 1000 показов' : 'от $0.001 за клик';
+  }
+
+  function editor(campaign) {
+    const active = campaign.status === 'active';
+    const locked = active ? 'disabled' : '';
+    const settings = draft.settings;
+    const creative = draft.creative;
+    return `<div>${textButton(`${icon('arrow-left')} К списку кампаний`, 'back')}</div>
+      <div class="detail-head"><div class="heading"><div class="eyebrow">Кампания #${campaign.id} · Banner 300×250</div><h1>${escape(campaign.name)}</h1></div>
+      <div class="row">${stateLabel(campaign)}${statusButton(campaign)}${active ? '' : button(`${icon('trash-2')} Удалить`, 'delete', 'danger')}</div></div>
+      <div class="split">
+        <form class="panel pad form" data-form="settings"><div class="stack"><h2>Настройки кампании</h2>${active ? '<p class="small muted">Название, модель и категорию можно менять на паузе.</p>' : ''}</div>
+          ${field('Название', 'name', settings.name, `required maxlength="90" ${locked}`)}
+          <div class="fields">${selectField('Категория трафика', 'traffic', settings.traffic, ['mainstream', 'adult'], locked)}${selectField('Модель оплаты', 'model', settings.model, ['CPC', 'CPM'], locked)}</div>
+          <label class="field">Ставка, USD<input name="bid" value="${escape(settings.bid)}" inputmode="decimal" placeholder="${bidHint(settings.model)}"></label>
+          <fieldset><legend>Таргетинг</legend><div class="stack">${targeting('Страны', 'countries', countries, settings.countries)}${targeting('Устройства', 'devices', devices, settings.devices)}</div></fieldset>
+          <div class="row">${submit('Обновить')}<span class="small muted" data-dirty="settings"></span></div>
+        </form>
+        <form class="panel pad form" data-form="creative"><div class="stack"><h2>Креатив</h2><p class="small muted">${active ? 'Креатив можно изменить на паузе.' : 'JPEG или PNG · 300×250 · до 1 МиБ'}</p></div>
+          <div class="creative-preview" data-preview>${preview(creative.image)}</div>
+          ${active ? '' : `<label class="field">Изображение<input name="image" type="file" accept="image/jpeg,image/png"></label>${button('Использовать демо-баннер', 'sample')}`}
+          ${field('Название креатива', 'creativeName', creative.name, `placeholder="Необязательно" ${locked}`)}
+          ${field('Ссылка перехода', 'url', creative.url, `placeholder="https://…" ${locked}`)}
+          ${active ? '' : `<div class="row">${submit('Сохранить креатив')}${campaign.creative ? textButton('Удалить креатив', 'delete-creative') : ''}<span class="small muted" data-dirty="creative"></span></div>`}
+        </form>
+      </div>`;
+  }
+
+  function authPage() {
+    const register = screen === 'register';
+    return `<main class="auth"><section class="panel pad form">${brand()}<h1>${register ? 'Регистрация' : 'Вход'}</h1>
+      <div data-notice aria-live="polite"></div>
+      <form class="form" data-form="${register ? 'register' : 'login'}">
+        ${register ? `<div class="fields">${field('Имя', 'first', '', 'required maxlength="50" autocomplete="given-name"')}${field('Фамилия', 'last', '', 'required maxlength="50" autocomplete="family-name"')}</div>` : ''}
+        ${field('Email', 'email', '', 'required maxlength="150" autocomplete="email"', 'email')}
+        ${field('Пароль', 'password', '', `required maxlength="128" ${register ? 'minlength="8"' : ''} autocomplete="${register ? 'new-password' : 'current-password'}"`, 'password')}
+        <div class="row">${submit(register ? 'Зарегистрироваться' : 'Войти')}${textButton(register ? 'Ко входу' : 'Зарегистрироваться', register ? 'login' : 'register')}</div>
+      </form>
+      ${register ? '' : `<div class="row" aria-label="Демо-доступ">${button('Демо рекламодателя', 'demo', '', 'data-id="1"')}${button('Демо администратора', 'demo', '', 'data-id="3"')}</div>`}
+      </section></main>`;
+  }
+
+  function page() {
+    if (screen === 'users') return usersPage();
+    if (screen === 'editor') return editor(campaigns.find(campaign => campaign.id === editedId));
+    if (screen === 'profile') {
+      const user = actor();
+      return `<div class="overview"><div class="heading"><p class="eyebrow">Мой профиль</p><h1>${escape(fullName(user))}</h1></div>${isAdmin() ? '' : balance(user)}</div>${profile(user)}`;
+    }
+    const user = owner();
+    if (isAdmin()) {
+      return `<div>${textButton(`${icon('arrow-left')} К списку пользователей`, 'users')}</div><div class="overview"><div class="heading"><p class="eyebrow">Рекламодатель #${user.id}</p><h1>${escape(fullName(user))}</h1></div>${balance(user)}</div>
+        <div>${button(`${icon('plus')} Пополнить баланс`, 'top-up', 'primary')}</div>${profile(user)}${campaignList(user)}`;
+    }
+    return `<div class="overview"><div class="heading"><h1>Кампании</h1></div>${balance(user)}</div>${campaignList(user)}`;
+  }
+
+  function nav(label, name, symbol, current) {
+    return `<button type="button" data-action="${name}" ${current ? 'aria-current="page"' : ''}>${icon(symbol)}${label}</button>`;
+  }
+
+  function render() {
+    const admin = isAdmin();
+    root.innerHTML = actor() ? `<div class="shell"><aside class="rail">${brand()}<nav class="rail-nav" aria-label="Кабинет">
+        ${admin ? nav('Пользователи', 'users', 'users-round', screen !== 'profile') : nav('Кампании', 'campaigns', 'panels-top-left', screen !== 'profile')}
+        ${nav('Мой профиль', 'profile', 'circle-user-round', screen === 'profile')}</nav>
+        <div class="rail-bottom">${nav('Выйти', 'logout', 'log-out', false)}</div></aside>
+      <div class="work"><header class="bar"><span class="bar-label break">${escape(fullName(actor()))}</span>
+        <label><span class="visually-hidden">Демо-роль</span><select class="role-select" data-role aria-label="Демо-роль"><option value="advertiser" ${admin ? '' : 'selected'}>Демо · рекламодатель</option><option value="admin" ${admin ? 'selected' : ''}>Демо · администратор</option></select></label></header>
+      <main class="content"><div data-notice aria-live="polite" hidden></div>${page()}</main></div></div><dialog aria-labelledby="cabinet-prototype-dialog-title"></dialog>` : authPage();
+    showMessage();
+    updateDirty();
+  }
+
+  function notify(text, error = false) {
+    message = { text, error };
+    showMessage();
+  }
+
+  function showMessage() {
+    const slot = root.querySelector('[data-notice]');
+    slot.hidden = !message;
+    slot.className = `notice${message?.error ? ' error' : ''}`;
+    slot.setAttribute('role', message?.error ? 'alert' : 'status');
+    slot.textContent = message?.text ?? '';
+  }
+
+  function go(destination) {
+    screen = destination;
+    message = null;
+    if (destination !== 'editor') {
+      editedId = null;
+      draft = null;
+    }
+    render();
+  }
+
+  function settingsFrom(campaign) {
+    const { name, traffic, model, bid, countries, devices } = campaign;
+    return { name, traffic, model, bid, countries: [...countries], devices: [...devices] };
+  }
+
+  function primeDraft(campaign) {
+    editedId = campaign.id;
+    draft = { settings: settingsFrom(campaign), creative: campaign.creative ? { ...campaign.creative } : { name: '', url: '', image: '' }, uploading: false, rejectedFile: false };
+  }
+
+  function getCampaign(id) {
+    return campaigns.find(campaign => campaign.id === id && campaign.owner === owner()?.id);
+  }
+
+  function openEditor(id) {
+    const campaign = getCampaign(id);
+    if (!campaign) return;
+    primeDraft(campaign);
+    go('editor');
+    root.querySelector('[data-action="back"]').focus({ preventScroll: true });
+  }
+
+  function dirty(part, campaign) {
+    if (part === 'settings') return JSON.stringify(draft.settings) !== JSON.stringify(settingsFrom(campaign));
+    const original = campaign.creative ?? { name: '', url: '', image: '' };
+    return JSON.stringify(draft.creative) !== JSON.stringify(original) || draft.uploading || draft.rejectedFile;
+  }
+
+  function updateDirty() {
+    if (screen !== 'editor' || !draft) return;
+    const campaign = getCampaign(editedId);
+    root.querySelectorAll('[data-dirty]').forEach(slot => {
+      slot.textContent = dirty(slot.dataset.dirty, campaign) ? 'Есть несохранённые изменения' : '';
+    });
+  }
+
+  function editSettings(form) {
+    const data = new FormData(form);
+    const settings = draft.settings;
+    draft.settings = {
+      name: data.get('name') ?? settings.name,
+      traffic: data.get('traffic') ?? settings.traffic,
+      model: data.get('model') ?? settings.model,
+      bid: data.get('bid'),
+      countries: data.getAll('countries'),
+      devices: data.getAll('devices')
+    };
+    form.elements.bid.placeholder = bidHint(draft.settings.model);
+    form.querySelectorAll('[data-target]').forEach(item => {
+      const selected = draft.settings[item.dataset.target];
+      item.querySelector('[data-target-summary]').textContent = selected.length ? selected.join(', ') : '· Все';
+    });
+  }
+
+  function normalizedBid(value) {
+    const text = value.trim().replace(',', '.');
+    if (!text) return '';
+    if (!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(text) || Number(text) < .001 || Number(text) > 10) return null;
+    return Number(text).toFixed(3);
+  }
+
+  function toggleStatus(campaign) {
+    if (!campaign) return;
+    if (campaign.status === 'active') {
+      campaign.status = 'paused';
+      message = { text: 'Кампания на паузе' };
+    } else {
+      if (screen === 'editor' && dirty('settings', campaign)) return notify('Сначала обновите настройки', true);
+      if (screen === 'editor' && dirty('creative', campaign)) return notify('Сначала сохраните креатив', true);
+      if (!campaign.bid || !campaign.creative) {
+        if (screen !== 'editor') openEditor(campaign.id);
+        if (!campaign.bid && !campaign.creative) return notify('Чтобы включить кампанию, сохраните ставку и креатив.', true);
+        return notify(campaign.bid ? 'Чтобы включить кампанию, сохраните креатив.' : 'Чтобы включить кампанию, задайте и сохраните ставку.', true);
+      }
+      campaign.status = 'active';
+      message = { text: 'Кампания активна' };
+    }
+    render();
+    root.querySelector(`[data-action="status"][data-id="${campaign.id}"]`)?.focus();
+  }
+
+  function dialog(title, body) {
+    const element = root.querySelector('dialog');
+    element.innerHTML = `<div class="form"><h2 id="cabinet-prototype-dialog-title">${title}</h2><div data-dialog-error class="notice error" role="alert" hidden></div>${body}</div>`;
+    element.showModal();
+  }
+
+  function dialogError(text) {
+    const slot = root.querySelector('[data-dialog-error]');
+    slot.textContent = text;
+    slot.hidden = false;
+  }
+
+  function dialogForm(name, fields, label) {
+    return `<form class="form" data-form="${name}">${fields}<div class="row">${submit(label)}${button('Отмена', 'cancel')}</div></form>`;
+  }
+
+  function chooseUser(id) {
+    userId = id;
+    go(isAdmin() ? 'users' : 'campaigns');
+  }
+
+  async function upload(file, input) {
+    if (!file || !draft) return;
+    const current = draft;
+    current.uploading = true;
+    current.rejectedFile = false;
+    updateDirty();
+    try {
+      if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 1048576) throw new Error('Выберите JPEG или PNG размером до 1 МиБ.');
+      const imageData = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Файл не удалось прочитать.'));
+        reader.readAsDataURL(file);
+      });
+      const image = new Image();
+      image.src = imageData;
+      await image.decode().catch(() => { throw new Error('Файл изображения не открывается.'); });
+      if (image.naturalWidth !== 300 || image.naturalHeight !== 250) throw new Error('Изображение должно быть ровно 300×250 пикселей.');
+      if (draft !== current || !input.isConnected) return;
+      draft.creative.image = imageData;
+      root.querySelector('[data-preview]').innerHTML = preview(imageData);
+      message = null;
+      showMessage();
+    } catch (error) {
+      if (draft === current && input.isConnected) {
+        current.rejectedFile = true;
+        input.value = '';
+        notify(error.message, true);
+      }
+    } finally {
+      current.uploading = false;
+      updateDirty();
+    }
+  }
+
+  root.addEventListener('input', event => {
+    const input = event.target;
+    const form = input.form;
+    if (form?.dataset.form === 'settings') editSettings(form);
+    if (form?.dataset.form === 'creative' && input.name !== 'image') {
+      draft.creative.name = form.elements.creativeName.value;
+      draft.creative.url = form.elements.url.value;
+    }
+    input.removeAttribute('aria-invalid');
+    updateDirty();
+  });
+
+  root.addEventListener('change', event => {
+    const input = event.target;
+    if (input.matches('[data-role]')) chooseUser(input.value === 'admin' ? 3 : 1);
+    if (input.name === 'image') upload(input.files[0], input);
+  });
+
+  root.addEventListener('click', event => {
+    const control = event.target.closest('[data-action]');
+    if (!control) return;
+    const action = control.dataset.action;
+    const id = Number(control.dataset.id);
+    switch (action) {
+      case 'campaigns': case 'users': case 'profile': case 'login': case 'register': go(action); break;
+      case 'logout': userId = null; go('login'); break;
+      case 'demo': chooseUser(id); break;
+      case 'advertiser': selectedUser = id; go('advertiser'); break;
+      case 'back': go(isAdmin() ? 'advertiser' : 'campaigns'); break;
+      case 'edit': openEditor(id); break;
+      case 'status': toggleStatus(getCampaign(id)); break;
+      case 'cancel': root.querySelector('dialog').close(); break;
+      case 'create':
+        dialog('Новая кампания', dialogForm('create', `<p class="muted small">Banner 300×250${isAdmin() ? ` · ${escape(fullName(owner()))}` : ''}</p>${field('Название', 'name', '', 'required maxlength="90" autofocus')}<div class="fields">${selectField('Категория трафика', 'traffic', '', ['', 'mainstream', 'adult'], 'required')}${selectField('Модель оплаты', 'model', '', ['', 'CPC', 'CPM'], 'required')}</div>`, 'Создать кампанию'));
+        break;
+      case 'top-up':
+        dialog('Пополнить баланс', dialogForm('top-up', `<p>${escape(fullName(owner()))} · текущий баланс ${money(owner().cents)}</p>${field('Сумма, USD', 'amount', '', 'required inputmode="decimal" autofocus')}`, 'Пополнить'));
+        break;
+      case 'delete':
+        dialog('Удалить кампанию?', dialogForm('delete', `<p class="muted">Кампания «${escape(getCampaign(editedId).name)}» исчезнет из списка.</p>`, 'Удалить кампанию'));
+        break;
+      case 'delete-creative':
+        dialog('Удалить креатив?', dialogForm('delete-creative', '<p class="muted">Для включения кампании понадобится новый креатив.</p>', 'Удалить креатив'));
+        break;
+      case 'sample': {
+        if (draft.uploading) break;
+        const form = control.form;
+        draft.creative.image = 'sample';
+        draft.rejectedFile = false;
+        form.elements.image.value = '';
+        if (!draft.creative.url) {
+          draft.creative.url = sample.url;
+          form.elements.url.value = sample.url;
+        }
+        root.querySelector('[data-preview]').innerHTML = preview('sample');
+        message = null;
+        showMessage();
+        updateDirty();
+        break;
+      }
+    }
+  });
+
+  root.addEventListener('submit', event => {
+    event.preventDefault();
+    const form = event.target;
+    const data = new FormData(form);
+    const name = data.get('name')?.trim();
+    const campaign = getCampaign(editedId);
+    switch (form.dataset.form) {
+      case 'login': {
+        const user = users.find(person => person.email === data.get('email').trim().toLowerCase());
+        if (!user || credentials.get(user.id) !== data.get('password')) return notify('Проверьте email и пароль или выберите демо-доступ.', true);
+        chooseUser(user.id);
+        break;
+      }
+      case 'register': {
+        const first = data.get('first').trim();
+        const last = data.get('last').trim();
+        const email = data.get('email').trim().toLowerCase();
+        if (!first || !last) return notify('Введите имя и фамилию.', true);
+        if (users.some(user => user.email === email)) return notify('Этот email уже зарегистрирован.', true);
+        const id = Math.max(...users.map(user => user.id)) + 1;
+        users.push({ id, first, last, email, role: 'advertiser', cents: 0, created: demoDate, updated: demoDate });
+        credentials.set(id, data.get('password'));
+        chooseUser(id);
+        break;
+      }
+      case 'create': {
+        if (!name) return dialogError('Введите название кампании.');
+        const id = nextCampaign++;
+        campaigns.unshift({ id, owner: owner().id, name, traffic: data.get('traffic'), model: data.get('model'), bid: '', countries: [], devices: [], creative: null, status: 'created' });
+        openEditor(id);
+        notify('Кампания создана');
+        break;
+      }
+      case 'settings': {
+        editSettings(form);
+        const settings = draft.settings;
+        const bid = normalizedBid(settings.bid);
+        if (!settings.name.trim()) return notify('Введите название кампании.', true);
+        if (bid === null || (campaign.status === 'active' && !bid)) {
+          form.elements.bid.setAttribute('aria-invalid', 'true');
+          form.elements.bid.focus();
+          return notify('Введите ставку от $0.001 до $10.000 с шагом $0.001.', true);
+        }
+        Object.assign(campaign, { ...settings, name: settings.name.trim(), bid });
+        draft.settings = settingsFrom(campaign);
+        form.elements.bid.value = bid;
+        if (!form.elements.name.disabled) form.elements.name.value = campaign.name;
+        const title = root.querySelector('.detail-head h1');
+        title.textContent = campaign.name;
+        updateDirty();
+        notify('Настройки обновлены');
+        break;
+      }
+      case 'creative': {
+        if (campaign.status === 'active') return;
+        if (draft.uploading) return notify('Дождитесь загрузки изображения.', true);
+        if (!draft.creative.image || draft.rejectedFile) return notify('Добавьте изображение JPEG или PNG формата 300×250.', true);
+        const url = form.elements.url.value.trim();
+        let protocol;
+        try { protocol = new URL(url).protocol; } catch { protocol = ''; }
+        if (!/^https?:\/\//i.test(url) || !['http:', 'https:'].includes(protocol)) {
+          form.elements.url.setAttribute('aria-invalid', 'true');
+          form.elements.url.focus();
+          return notify('Введите полную ссылку с http:// или https://.', true);
+        }
+        draft.creative.name = form.elements.creativeName.value.trim();
+        draft.creative.url = url;
+        campaign.creative = { ...draft.creative };
+        message = { text: 'Креатив сохранён' };
+        render();
+        break;
+      }
+      case 'top-up': {
+        const value = data.get('amount').trim().replace(',', '.');
+        const cents = Math.round(Number(value) * 100);
+        if (!/^\d+(\.\d{1,2})?$/.test(value) || cents <= 0 || !Number.isSafeInteger(owner().cents + cents)) return dialogError('Введите положительную сумму в USD с точностью до цента.');
+        owner().cents += cents;
+        message = { text: `Баланс пополнен на ${money(cents)}` };
+        render();
+        break;
+      }
+      case 'delete':
+        if (campaign.status === 'active') return dialogError('Сначала поставьте кампанию на паузу.');
+        campaigns.splice(campaigns.indexOf(campaign), 1);
+        go(isAdmin() ? 'advertiser' : 'campaigns');
+        notify('Кампания удалена');
+        break;
+      case 'delete-creative':
+        if (campaign.status === 'active') return dialogError('Сначала поставьте кампанию на паузу.');
+        campaign.creative = null;
+        draft.creative = { name: '', url: '', image: '' };
+        draft.rejectedFile = false;
+        message = { text: 'Креатив удалён' };
+        render();
+        break;
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

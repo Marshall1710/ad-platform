@@ -10,7 +10,21 @@ export const MAX_IMAGE_BYTES = 1_048_576;
 export const MAX_CREATIVE_BODY_BYTES = 2_097_152;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const BID_PATTERN = /^(?:0|[1-9]\d?)(?:\.\d{1,3})?$/;
+const BID_PATTERN = /^(?:0|[1-9]\d?)(?:[.,]\d{1,3})?$/;
+const PUBLIC_ID_PATTERN = /^[1-9]\d*$/;
+
+export const COUNTRY_LABELS: Record<(typeof COUNTRIES)[number], string> = {
+  US: 'США',
+  CA: 'Канада',
+  BR: 'Бразилия',
+  GB: 'Великобритания',
+  DE: 'Германия',
+  FR: 'Франция',
+  ES: 'Испания',
+  RU: 'Россия',
+  IN: 'Индия',
+  JP: 'Япония',
+};
 
 export class CampaignError extends Error {
   readonly status: number;
@@ -29,6 +43,7 @@ export type PaymentModel = (typeof PAYMENT_MODELS)[number];
 export type CampaignStatus = 'created' | 'active' | 'paused';
 
 export type CampaignSettings = {
+  name: string | null;
   trafficCategory: TrafficCategory | null;
   paymentModel: PaymentModel | null;
   bidMillis: number | null;
@@ -37,6 +52,7 @@ export type CampaignSettings = {
 };
 
 export type SettingsPatch = {
+  name?: unknown;
   traffic_category?: unknown;
   payment_model?: unknown;
   bid_usd?: unknown;
@@ -46,6 +62,8 @@ export type SettingsPatch = {
 
 export type CampaignJson = {
   campaign_id: string;
+  public_id: number | null;
+  name: string | null;
   owner_id: string;
   status: CampaignStatus;
   width: number;
@@ -66,6 +84,30 @@ export function isCampaignId(value: string) {
   return UUID_PATTERN.test(value);
 }
 
+export function isPublicId(value: string) {
+  return PUBLIC_ID_PATTERN.test(value);
+}
+
+export function statusLabel(status: CampaignStatus) {
+  return status === 'active' ? 'Активна' : 'На паузе';
+}
+
+export function campaignAddress(campaign: { campaign_id: string; public_id: number | null }) {
+  return campaign.public_id === null ? campaign.campaign_id : String(campaign.public_id);
+}
+
+export function parseCampaignName(value: unknown) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new CampaignError(400, 'Укажите название кампании.', 'name');
+  }
+  return value.trim();
+}
+
+export function parseRequiredChoice<T extends string>(value: unknown, allowed: readonly T[], field: string, message: string) {
+  if (typeof value !== 'string' || !allowed.includes(value as T)) throw new CampaignError(400, message, field);
+  return value as T;
+}
+
 export function formatBidUsd(millis: number | null) {
   if (millis === null) return null;
   return `${Math.trunc(millis / 1000)}.${String(millis % 1000).padStart(3, '0')}`;
@@ -75,7 +117,7 @@ export function parseBidUsd(value: unknown) {
   if (typeof value !== 'string' || value !== value.trim() || !BID_PATTERN.test(value)) {
     throw bidError();
   }
-  const [whole, fraction = ''] = value.split('.');
+  const [whole, fraction = ''] = value.replace(',', '.').split('.');
   const millis = Number(whole) * 1000 + Number(fraction.padEnd(3, '0'));
   if (!Number.isSafeInteger(millis) || millis < MIN_BID_MILLIS || millis > MAX_BID_MILLIS) throw bidError();
   return millis;
@@ -87,15 +129,22 @@ export function applySettings(current: CampaignSettings, patch: SettingsPatch, s
     countries: [...current.countries],
     devices: [...current.devices],
   };
+  if ('name' in patch) {
+    const name = parseCampaignName(patch.name);
+    if (status === 'active' && name !== current.name) {
+      throw new CampaignError(409, 'У активной кампании нельзя менять название.', 'name');
+    }
+    next.name = name;
+  }
   if ('traffic_category' in patch) {
-    const category = parseChoice(patch.traffic_category, TRAFFIC_CATEGORIES, 'traffic_category', 'Категория трафика должна быть adult или mainstream.');
+    const category = parseRequiredChoice(patch.traffic_category, TRAFFIC_CATEGORIES, 'traffic_category', 'Категория трафика должна быть adult или mainstream.');
     if (status === 'active' && category !== current.trafficCategory) {
       throw new CampaignError(409, 'У активной кампании нельзя менять категорию трафика.', 'traffic_category');
     }
     next.trafficCategory = category;
   }
   if ('payment_model' in patch) {
-    const model = parseChoice(patch.payment_model, PAYMENT_MODELS, 'payment_model', 'Модель оплаты должна быть CPC или CPM.');
+    const model = parseRequiredChoice(patch.payment_model, PAYMENT_MODELS, 'payment_model', 'Модель оплаты должна быть CPC или CPM.');
     if (status === 'active' && model !== current.paymentModel) {
       throw new CampaignError(409, 'У активной кампании нельзя менять модель оплаты.', 'payment_model');
     }
@@ -154,12 +203,6 @@ function bidError() {
 
 function urlError() {
   return new CampaignError(400, 'Нужна абсолютная ссылка http или https.', 'click_url');
-}
-
-function parseChoice<T extends string>(value: unknown, allowed: readonly T[], field: string, message: string) {
-  if (value === null) return null;
-  if (typeof value !== 'string' || !allowed.includes(value as T)) throw new CampaignError(400, message, field);
-  return value as T;
 }
 
 function parseList(value: unknown, allowed: readonly string[], field: string, message: string) {

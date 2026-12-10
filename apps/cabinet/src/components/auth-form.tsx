@@ -5,6 +5,8 @@ import { useState, type FormEvent } from 'react';
 
 export function AuthForm({ mode }: { mode: 'register' | 'login' }) {
   const router = useRouter();
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -14,13 +16,19 @@ export function AuthForm({ mode }: { mode: 'register' | 'login' }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    if (register && (!firstName.trim() || !lastName.trim())) {
+      setError('Укажите имя и фамилию.');
+      return;
+    }
     setPending(true);
     try {
       const response = await fetch(register ? '/api/auth/sign-up/email' : '/api/auth/sign-in/email', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        body: JSON.stringify(register
+          ? { email: email.trim().toLowerCase(), password, firstName: firstName.trim(), lastName: lastName.trim() }
+          : { email: email.trim().toLowerCase(), password }),
       });
       if (!response.ok) {
         if (response.status === 429) {
@@ -51,6 +59,16 @@ export function AuthForm({ mode }: { mode: 'register' | 'login' }) {
 
   return (
     <form onSubmit={submit} className="auth-form">
+      {register && <div className="fields">
+        <label htmlFor="first-name">Имя
+          <input id="first-name" name="firstName" autoComplete="given-name" required value={firstName}
+            onChange={(event) => setFirstName(event.target.value)} />
+        </label>
+        <label htmlFor="last-name">Фамилия
+          <input id="last-name" name="lastName" autoComplete="family-name" required value={lastName}
+            onChange={(event) => setLastName(event.target.value)} />
+        </label>
+      </div>}
       <label htmlFor="email">Email</label>
       <input id="email" name="email" type="email" autoComplete="email" required value={email}
         onChange={(event) => setEmail(event.target.value)} />

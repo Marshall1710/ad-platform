@@ -39,6 +39,18 @@ export function createAuth(defaultRole: 'advertiser' | 'admin' = 'advertiser') {
           defaultValue: defaultRole,
           input: false,
         },
+        firstName: {
+          type: 'string',
+          required: false,
+          fieldName: 'first_name',
+          input: true,
+        },
+        lastName: {
+          type: 'string',
+          required: false,
+          fieldName: 'last_name',
+          input: true,
+        },
       },
     },
     advanced: {
