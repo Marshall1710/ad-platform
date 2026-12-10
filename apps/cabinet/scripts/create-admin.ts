@@ -10,6 +10,8 @@ if (!process.stdin.isTTY) {
   try {
     const emailReader = createInterface({ input: process.stdin, output: process.stdout });
     const email = await emailReader.question('Email администратора: ');
+    const firstName = await emailReader.question('Имя: ');
+    const lastName = await emailReader.question('Фамилия: ');
     emailReader.close();
 
     process.stdout.write('Пароль (ввод скрыт): ');
@@ -19,10 +21,10 @@ if (!process.stdin.isTTY) {
     passwordReader.close();
     process.stdout.write('\n');
 
-    await createAdmin(email, password);
+    await createAdmin(email, password, firstName, lastName);
     console.log('Администратор создан.');
   } catch {
-    console.error('Не удалось создать администратора. Проверьте email, длину пароля и отсутствие существующей учётной записи.');
+    console.error('Не удалось создать администратора. Проверьте имя, фамилию, email, длину пароля и отсутствие существующей учётной записи.');
     process.exitCode = 1;
   }
 }
